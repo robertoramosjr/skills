@@ -92,3 +92,5 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 - Nb4AlC3, 16 át., k 12×12×2 (38 k IBZ, Gilat 24), 432 AO, 48 threads, SMEAR 0,001: PBE-D3 converge sem Broyden (26 ciclos, 107 s; Broyden 24 ciclos); HSE06-D3 + Broyden: 22 ciclos, 446 s (~19 s/ciclo) + GRADCAL 103 s (job 1137). Metal pequeno e bem comportado: muito mais barato que a liga SQS de 54 át. (920 s/ciclo HSE06).
 - `GRADCAL` (bloco 3) mede o gradiente atômico num SP sem abrir OPTGEOM (evita o restart automático do `job_crystal.sh`).
 - crygeo do `cry_symm.py` não tem linha de título: INPUT montado à mão precisa do título antes de `CRYSTAL` (senão `CHOOSE: MOLECULE/POLYMER/SLAB/CRYSTAL`).
+
+- 2026-12-01 — `cry_input.py --broyden` recebe a linha inteira do BROYDEN (3 valores: `--broyden "0.0001 50 2"`, com `--fmixing 80`); `--broyden 80` gera `BROYDEN / 80` e o CRYSTAL aborta em 0,04 s com `ERROR **** scf input **** FORMAT ERROR IN INPUT DECK` (job sai COMPLETED, 6 min por lote). Sempre testar a sintaxe de um INPUT novo (crystalOMP 30 s, `LD_LIBRARY_PATH` com `/opt/intel/oneapi/compiler/2026.2/lib`) antes de submeter lote.
