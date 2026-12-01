@@ -83,3 +83,12 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 - `FMIXING 30` + DIIS padrão (Γ-only) + `SMEAR 0.001` não convergiu em 930 ciclos (DETOT 0,1–1,8 Ha oscilando, cargas atômicas espalhadas = charge sloshing). `FMIXING 80` + `BROYDEN 0.0001 50 2` (exemplo de metal do manual, p.100) + `SMEAR 0.01` convergiu em 200 ciclos (estável no ~50). O Broyden ligado no ciclo 2 com guess atômico dá um salto de +3000 Ha no ciclo 3 que se recupera; se divergir, ISTART 6–8. Não usar LEVSHIFT com Broyden (manual). Alternativa não testada: `SLOSHING` (DIIS sobre todos os k com pesos de Kerker).
 - `SMEAR 0.01` em 54 át.: F−E = −0,35 Ha (0,18 eV/át.); o gradiente analítico é dF e só é completo a ~0,001 (p.127/196). Energia: E₀=(E+F)/2.
 - `job_crystal.sh`: walltime no meio do SCF → `fort.9` 0 B → a ressubmissão recomeça o SCF do zero (583 ciclos perdidos). Em SCF longo pedir walltime que caiba o SCF inteiro.
+
+## MXenes / fases MAX (verificado 2026-12-01, harpia, CRYSTAL 23.1.0.1)
+- D3: keyword isolada `PBE-D3` (também `HSE06-D3`, `PBE0-D3`; D3(BJ) com parâmetros automáticos). `PBEXC-D3` → `RDDFTP KEYWORD NOT RECOGNIZED`. `cry_input.py --disp d3` escreve a forma certa.
+- POB-TZVP-REV2 interna cobre Nb (ECP, 13 e⁻), V, Al, C, O, F, H.
+- M4AlC3 (P6₃/mmc) → monocamada M4C3: `SLABCUT` `0 0 1` / `5 7` (ISUP 5, 7 camadas) dá M C M C M C M sem Al, 12 operações; sítios na face de cima: top (0,0), hcp (1/3,2/3), fcc (2/3,1/3).
+- `ATOMSPIN` usa a numeração da célula do CRYSTAL (conferir com TESTGEOM): no crygeo do `cry_symm.py` para V4AlC3 os Al vêm primeiro (V = 3–10).
+- Nb4AlC3, 16 át., k 12×12×2 (38 k IBZ, Gilat 24), 432 AO, 48 threads, SMEAR 0,001: PBE-D3 converge sem Broyden (26 ciclos, 107 s; Broyden 24 ciclos); HSE06-D3 + Broyden: 22 ciclos, 446 s (~19 s/ciclo) + GRADCAL 103 s (job 1137). Metal pequeno e bem comportado: muito mais barato que a liga SQS de 54 át. (920 s/ciclo HSE06).
+- `GRADCAL` (bloco 3) mede o gradiente atômico num SP sem abrir OPTGEOM (evita o restart automático do `job_crystal.sh`).
+- crygeo do `cry_symm.py` não tem linha de título: INPUT montado à mão precisa do título antes de `CRYSTAL` (senão `CHOOSE: MOLECULE/POLYMER/SLAB/CRYSTAL`).
