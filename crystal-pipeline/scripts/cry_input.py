@@ -46,6 +46,10 @@ FUNCS = {
     "HSE06": ["HSE06"], "HSESOL": ["HSESOL"], "PBE0-13": ["PBE0-13"],
 }
 HYBRIDS = {"B3LYP", "B3PW", "PBE0", "PBESOL0", "HSE06", "HSESOL", "PBE0-13"}
+# DFT-D3(BJ) standalone keywords (manual p.150, L7971-7987: BLYP, PBE, B97, B3LYP, PBE0, PW1PW, M06, HSE06,
+# HSEsol, LC-wPBE). Spelling tested 2026-12-01 on CRYSTAL 23.1.0.1: PBE-D3/HSE06-D3/PBE0-D3 OK, PBEXC-D3 rejected.
+D3 = {"PBE": "PBE-D3", "BLYP": "BLYP-D3", "B3LYP": "B3LYP-D3", "PBE0": "PBE0-D3", "HSE06": "HSE06-D3",
+      "HSESOL": "HSESOL-D3"}
 
 
 def elem(z):
@@ -127,6 +131,18 @@ def read_crygeo(path):
     return lines, zs
 
 
+def fort34_dim(path):
+    """Dimensionality (first integer of fort.34 line 1: 3 crystal, 2 slab, 1 polymer, 0 molecule)."""
+    return int(Path(path).read_text().split()[0])
+
+
+def geom_dim(args):
+    g = args.geom
+    if "fort.34" in Path(g).name or g.endswith(".34") or g.endswith(".fort34"):
+        return fort34_dim(g)
+    return 3
+
+
 def read_fort34_z(path):
     lines = Path(path).read_text().split("\n")
     nsym = int(lines[4].split()[0])
@@ -187,13 +203,33 @@ def opt_block(args):
 
 def scf_block(args, k):
     func = args.func.upper()
-    b = ["DFT"] + FUNCS[func] + (["SPIN"] if args.spin else []) + [args.grid, "ENDDFT"]
-    if k[0] == k[1] == k[2]:
+    if args.disp == "d3":
+        if func not in D3:
+            sys.exit(f"D3: no CRYSTAL D3 parametrization for {func} (manual p.150); supported: {sorted(D3)}")
+        xc = [D3[func]]
+    else:
+        xc = FUNCS[func]
+    b = ["DFT"] + xc + (["SPIN"] if args.spin else []) + [args.grid, "ENDDFT"]
+    if geom_dim(args) == 2:
+        # 2D: IS3 is set to 1 by CRYSTAL (manual p.124, L6741); hexagonal slabs have IS1 = IS2
+        if k[2] != 1 or k[0] != k[1]:
+            sys.exit(f"2D slab: give --k IS IS 1 (got {k})")
+        b += ["SHRINK", f"{k[0]} {args.isp or 2 * k[0]}"]
+    elif k[0] == k[1] == k[2]:
         b += ["SHRINK", f"{k[0]} {args.isp or 2 * k[0]}"]
     else:  # anisotropic net: IS=0; manual p.125: not compatible with SABF -> NOSYMADA
         b += ["SHRINK", f"0 {args.isp or 2 * k[0]}", f"{k[0]} {k[1]} {k[2]}", "NOSYMADA"]
     b += ["TOLINTEG", args.tolinteg, "TOLDEE", str(args.toldee), "FMIXING", str(args.fmixing),
           "MAXCYCLE", str(args.maxcycle), "BIPOSIZE", str(args.biposize), "EXCHSIZE", str(args.exchsize)]
+    if args.smear is not None:  # metals: analytic gradients reliable only around 0.001 Ha (manual p.127)
+        b += ["SMEAR", f"{args.smear:g}"]
+    if args.broyden:            # overrides FMIXING with IMIX; avoid LEVSHIFT with it (manual p.100)
+        b += ["BROYDEN", args.broyden]
+    if args.atomspin:           # needs SPIN; labels = atom numbers in the unit cell (manual p.99)
+        tok = args.atomspin.split()
+        if len(tok) % 2 or not args.spin:
+            sys.exit('--atomspin needs --spin and "LABEL SPIN" pairs')
+        b += ["ATOMSPIN", str(len(tok) // 2), " ".join(tok)]
     if args.spinlock:
         b += ["SPINLOCK", args.spinlock]
     if args.levshift:
@@ -279,6 +315,10 @@ def main():
     p.add_argument("--spin", action="store_true", help="spin-polarized (SPIN in DFT block)")
     p.add_argument("--spinlock", help='"NALPHA-NBETA NCYCLES", e.g. "4 30"')
     p.add_argument("--levshift", help='"SHIFT_x0.1Ha LOCK", e.g. "5 1"')
+    p.add_argument("--disp", choices=["d3"], help="DFT-D3(BJ) standalone keyword <func>-D3 (manual p.150)")
+    p.add_argument("--smear", type=float, help="Fermi smearing width (Ha); metals: 0.001 keeps analytic gradients")
+    p.add_argument("--broyden", help='"W0 IMIX ISTART", e.g. "0.0001 50 2" (manual p.100, metal example)')
+    p.add_argument("--atomspin", help='"LABEL SPIN LABEL SPIN ..." initial atomic spins (+1/0/-1), needs --spin')
     p.add_argument("--ppan", action="store_true", help="Mulliken population at the end")
     p.add_argument("--extra3", action="append", help="file with extra block-3 keywords (appended before END)")
     a = p.parse_args()
