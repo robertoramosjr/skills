@@ -66,7 +66,7 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 - Índices de Miller do `SLABCUT`/`SLABINFO` = célula **convencional** também na rede I tetragonal (área (101) 19,346 Å², (001) = a² 14,203 Å², (110) = a√2·c/2 25,45 Å² porque o vetor de centragem (½,−½,½) fica no plano).
 - `SLABINFO` + `TESTGEOM` lista as camadas de um período (z decrescente; camada 1 = topo); o `SLABCUT` corta NL camadas a partir de ISUP descendo. Cada `TESTGEOM` leva ~0,05 s: 7 planos × todos os cortes estequiométricos até 20 Å = 20 s no login.
 - Simetria entre faces lida da lista `SYMMOPS` do slab gerado: existe operação com R33 = −1 (inversão, espelho no plano, C2 no plano). Ex. (101) ISUP 1 NL 18: 2 ops, ambas z→+z → assimétrico (O em cima, Ti embaixo), embora estequiométrico.
-- Ligações quebradas/Å² por face (Ti–O < 2,3 Å, CN bulk 6) reproduzem a ordem de γ de Lazzeri 2001: (101) 0,0517 < (100) 0,0556 < (112) 0,0686 < (001) 0,0704 ≈ (103) 0,0717 < (110) 0,0786.
+- Ligações quebradas/Å² por face (Ti–O < 2,3 Å, CN bulk 6) são coerentes com a ordem de γ de Lazzeri 2001 (sem o (112); 2026-12-02: nos γ HSE06 relaxados (001) ≳ (110), então é só triagem): (101) 0,0517 < (100) 0,0556 < (112) 0,0686 < (001) 0,0704 ≈ (103) 0,0717 < (110) 0,0786.
 - (111) da anatase: camadas a ~0,2 Å e área 52,8 Å²; o corte mais fino (NL 3, 3 átomos) aparece como "terminação" própria — artefato de monocamada, ignorar.
 
 ## DOSS com base all-electron — verificado 2026-11-23 (TiO2, pob-TZVP-rev2 interna, Ti sem ECP)

@@ -273,6 +273,32 @@ If the user selected a self-generated custom wildcard, treat that preview's CSS 
 - Add detailed comments explaining each section
 - Every section needs a clear `/* === SECTION NAME === */` comment block
 
+### Títulos de slide (regra do Roberto, 2026-12-02)
+
+- **Todo título é um resumo do que o slide mostra**: uma descrição curta do conteúdo, não uma tese nem uma frase de conclusão. Exemplos do deck TiO₂ (`~/work_crystal/tio2/apresentacao/build_deck.py`): "convergência de KPOINTS", "parâmetros de rede convergidos", "diagrama de bandas", "correção de dipolo", "Planos investigados", "Recortes dos planos", "comparação com literatura", "variações possíveis para morfologia", "Conclusões".
+- **A frase de conclusão ou o argumento do slide vai no corpo**, nunca no título: abaixo da figura, ao lado de um quadro, acima da figura como legenda, ou como conclusão no fim do slide.
+- **Antes de entregar**, listar os títulos em ordem e conferir se cada um, sozinho, diz o que o slide mostra. Se a frase de um título só faz sentido lida com o corpo, ela está no lugar errado.
+- Títulos de slide só mudam o h2; a etiqueta pequena de seção (`.sec`) é outra coisa e não conta como título.
+
+### Apresentações de resultados: o que sai do slide (regra do Roberto, 2026-12-02)
+
+- **Nada de número de job, nome de cluster, data de execução, nome de pasta ou arquivo interno, nem caminho de cofre ou nome de skill/referência de pipeline no slide.** Isso não serve para a apresentação. Conteúdo de método (funcional, base, dispersão, grade, parâmetro) pode ficar; é o que a plateia precisa.
+- Rodapé (`.source`) e legendas dizem o método e a conta, não de onde o número veio. Ex.: "CAM-B3LYP-D3(BJ)/def2-TZVP · grade 5 a 7 · cm⁻¹", e não "job 410 · harpia · 2026-11-03".
+- Capa: só título e subtítulo. Sem tag de cima (data, eyebrow) nem linha de método embaixo.
+
+### Apresentações para o grupo: termos técnicos com analogia ao VASP (regra do Roberto, 2026-12-02)
+
+- O grupo conhece VASP, não o código de agora. Todo termo técnico do código novo (ω de separação de alcance, RI-J, $senex, $denconv etc.) precisa de explicação **no próprio slide**, em uma ou duas frases, antes de ser usado em conta.
+- Sempre que houver equivalente, traga a analogia com o VASP: ex.: ω de CAM-B3LYP/HSE ↔ `HFSCREEN` do VASP; "sem equivalente direto" quando não houver (RI-J) e diga o que o VASP faz no lugar.
+- Mesmo com slide de explicação, cada termo novo aparece pela primeira vez com a definição, e não só no título.
+
+### Referências (regra do Roberto, 2026-12-02)
+
+- Todo deck de resultados termina com slide de **Referências citadas**, mesmo que pequeno (o Roberto disse que há poucas e que é sempre bom ter).
+- No mínimo: o funcional, a base, a dispersão, o método de frequência/RI, e o código (com o artigo de referência do programa e do VASP se ele for citado).
+- Coloque marcadores [n] nos slides onde o método aparece, para a plateia ligar a fonte à conta.
+- Citações escritas de memória (sem conferir) precisam ser conferidas na fonte antes de submeter ou apresentar.
+
 ---
 
 ## Phase 4: PPT Conversion
