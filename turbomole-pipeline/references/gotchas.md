@@ -185,3 +185,11 @@ Conteúdo: [define](#define-e-input) · [Funcionais/TD-DFT](#funcionais-e-propri
 - Sem `sigma` no `$riper` = σ 0 (ocupação inteira; manual, palavras-chave do riper).
 - **Híbrido no riper exige malha k ÍMPAR em todas as direções (2026-11-16, jobs 862–864):** `nkpoints 2 2 2`/`3 2 3`/`5 3 4` morrem em ~1 s após o screening com `Only odd number of k-points allowed for HF exchange` e `riper ended abnormally` — mas exit 0 → SLURM COMPLETED. Malha de GGA reaproveitada para B3LYP/PBE0/HSE: arredondar para ímpar antes do `sbatch`; o job script deve falhar se `ended abnormally` estiver no `riper.out`.
 
+
+## Pressão hidrostática em molécula — GOSTSHYP (2026-12-04, harpia TM 8.0.1)
+- Manual §21.6. Basta no `control`: `$cosmo` / `   gauss` / `   pressure gpa= 60` (sem `epsilon`). Funciona com `ridft`+`$senex`+`$rij`+`jobex` (água e fenol); conferir no `ridft.out` `GOSTSHYP`, `pressure [a.u.]` (60 GPa = 0,002039) e `EGOSTSHYP`. Molécula isolada; analítico de 2ª derivada não existe (só NumForce).
+- Rampa de pressão partindo da geometria/MOs anteriores: fenol 9–24 ciclos por ponto até 80 GPa. 100/120 GPa não testados (amplitude negativa → aumentar raios em `$cosmo_atoms`).
+- **Grade de cubo p/ Bader:** 0,1 bohr perde 0,15–0,23 % dos elétrons e inverteu o sinal da variação de carga do H da água (0→60 GPa) em relação a 0,05; 0,06 bohr: erro ≤0,006/50 e⁻ (fenol). Tendências pequenas: conferir contra NPA.
+- **Opt cartesiana escrita à mão após o `define`:** `$optimize` precisa de `internal off` + `redundant off` + `cartesian on`; só `cartesian on` → `statpt ended abnormally` (`cortyp: both Cartesian and internal coordinates are active!`).
+- harpia: QoS `harpia_8` é `GrpTRES cpu=8` somando **todos os usuários**; `par8` pode ficar `QOSGrpCpuLimit` por job alheio. `scontrol update jobid=… partition=par16` em job pendente mantém a dependência.
+- Bader na harpia: `module load modmat/bader/1.05-intel` (sem o módulo falta `libimf.so`).
