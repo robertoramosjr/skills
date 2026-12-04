@@ -193,3 +193,8 @@ Conteúdo: [define](#define-e-input) · [Funcionais/TD-DFT](#funcionais-e-propri
 - **Opt cartesiana escrita à mão após o `define`:** `$optimize` precisa de `internal off` + `redundant off` + `cartesian on`; só `cartesian on` → `statpt ended abnormally` (`cortyp: both Cartesian and internal coordinates are active!`).
 - harpia: QoS `harpia_8` é `GrpTRES cpu=8` somando **todos os usuários**; `par8` pode ficar `QOSGrpCpuLimit` por job alheio. `scontrol update jobid=… partition=par16` em job pendente mantém a dependência.
 - Bader na harpia: `module load modmat/bader/1.05-intel` (sem o módulo falta `libimf.so`).
+
+## TURBOMOLE 8.0.1 no Picasso (2026-12-04)
+- Binários `*_gpu`: `ldd` diz `not a dynamic executable` (pilha executável + SELinux), mas rodam normalmente; não alterar o ELF. Libs: `LD_TRACE_LOADED_OBJECTS=1 <bin>`. CUDA 11.8 via wheels `nvidia-cuda-runtime-cu11`/`nvidia-cublas-cu11`.
+- `TTEST` precisa de disco local: copiar `TURBOTEST` para `/localscratch/users/$USER` (não `/localscratch/$USER`).
+- A100: `TTEST --short gpgpu` 31/33; falham só `Ar.fsCDGW.2c` e `.FP32` (GW).
