@@ -139,3 +139,5 @@ Ao modificar um CHGCAR (ex.: inverter a magnetização), manter a largura de cad
 - GPU só na QOS `short` (2 h): relaxação longa = cadeia `--dependency=singleton` com `LWAVE`, STOPCAR antes do fim e marcadores DONE/FAILED. Conferir o primeiro elo até o 1º SCF antes de dar como rodando.
 - `sbatch` exige `--mem` (ou `--mem-per-cpu`).
 - O rebuild com `finite_diff.o ... private FC = mpif90` (seção de 12-04) **não** resolveu o teste SiO2 `IBRION=6` da FAST (job 3929414): ainda falha.
+- (2026-12-07) Cadeia com `LSTOP`: quando a parada cai no 1º passo iônico do segmento, o `CONTCAR` sai igual ao `POSCAR` (íons não movidos) e o elo seguinte repete o passo; com `IBRION=2` o histórico do CG também se perde a cada reinício. Segmento precisa caber ≥2 passos iônicos, senão a cadeia não avança: conferir `POSCAR` × `POSCAR.orig`.
+- (2026-12-07) Filtro do `sbatch`: `--mem=0` recusado; `--constraint=sr|bc` recusado (usar `cpu|amd|intel|avx512`).
