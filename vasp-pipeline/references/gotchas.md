@@ -132,3 +132,10 @@ Ao modificar um CHGCAR (ex.: inverter a magnetização), manter a largura de cad
 - nvhpc compilando em um nó para outro: o template só põe `-tp` (VASP_TARGET_CPU) no `FFLAGS`; C/C++/lib saem para a CPU do nó de build (AVX-512 Intel → `Illegal instruction` no EPYC da DGX A100). Acrescentar `CC/FC/FCL/CXX_PARS += $(VASP_TARGET_CPU)` e conferir `objdump -d vasp_std | grep -c %zmm`.
 - **ifx + `-qopenmp` → SIGSEGV em `IBRION=6`** (e rotinas elétron-fônon): `finite_diff.o`/`elphon_derivative.o` passam procedimentos internos como callback e pegam memória de `__intel_alloc_bpv`, que devolve NULL no Picasso. Fix no `makefile.include`: `finite_diff.o elphon_derivative.o: private FC = mpif90` (sem `-qopenmp`; os dois não têm diretiva OMP); conferir `nm vasp_std | grep intel_alloc_bpv` vazio. `ldd` falhar (`not a dynamic executable`, SELinux) é outra coisa e é inofensivo: listar libs com `LD_TRACE_LOADED_OBJECTS=1 vasp_std`.
 - `sbatch --export` não é aceito no Picasso: passar variável no ambiente (`VAR=x sbatch ...`). Scratch local: `/localscratch/users/$USER`.
+
+## Rodar VASP nas GPUs do Picasso (2026-12-07)
+- 222 átomos, spin, NBANDS 1000, 10 k, `ALGO=All`: **não cabe na A100 40 GB** com 2 k/GPU (`Out of memory allocating ... device memory` ao entrar no SCF). Ir para B200 ou menos k por GPU. 200 GB de RAM do job também estouraram (OOM no setup); pedir 300–450 GB.
+- `mpirun --map-by ppr:5:node:PE=16 --bind-to core` falha (`bound to CPUs in more than one package`) porque o SLURM entrega os núcleos repartidos entre os sockets. Usar `--bind-to none` + wrapper com `taskset` por rank (`~/roberto/jobs/bind.sh`, só no Picasso).
+- GPU só na QOS `short` (2 h): relaxação longa = cadeia `--dependency=singleton` com `LWAVE`, STOPCAR antes do fim e marcadores DONE/FAILED. Conferir o primeiro elo até o 1º SCF antes de dar como rodando.
+- `sbatch` exige `--mem` (ou `--mem-per-cpu`).
+- O rebuild com `finite_diff.o ... private FC = mpif90` (seção de 12-04) **não** resolveu o teste SiO2 `IBRION=6` da FAST (job 3929414): ainda falha.
