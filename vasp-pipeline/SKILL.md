@@ -58,6 +58,7 @@ Metodologia usada nos projetos do usuário (BaZrS3, Co3O4, Ag2CrO4, NaCoO2, YSZ/
 3. **Validar por arquivo de saída, não por estado da fila:** `OUTCAR` com `reached required accuracy` (relax) ou convergência eletrônica limpa (estático); `OSZICAR` sem `DAV: 100` repetido (sloshing). `scancel`/TIMEOUT deixam `CONTCAR` parcial.
 4. **Nunca confiar em número de apresentação/póster antigo** sem rastrear ao `vasprun.xml`/CSV de origem; já houve RMSE, EoS e curvas "fabricados" e `vasprun.xml` MD5-idêntico entre pastas diferentes (`md5sum` antes de agrupar réplicas).
 5. Scripts: inglês, `argparse`, docstring com `Usage:`, sem hardcode; ficam em `~/work_vasp/scripts/` (repo `computational-materials-scripts`). Jobs só em FS compartilhado, nunca `/tmp`.
+- **Diferença de energias (E_b, E_f, ΔH_f): conferir os termos ANTES de calcular** (aprovada 2026-12-08). Tabelar célula (forma), ENCUT, k, LREAL, ISPIN e POTCAR de CADA termo. ENCUT, LREAL e POTCAR iguais em todos; célula e k iguais entre as supercélulas (fases de referência: célula própria com k convergido). Falhas: μ a 528 × hospedeiro a 389,66 eV (11-12); vacâncias 1×2×2 × complexos 2×1×2 (12-08).
 
 ## 1. Convenção de convergência (detalhe da tabela do RITO acima)
 
