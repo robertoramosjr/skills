@@ -214,6 +214,7 @@ After exhausting every real avenue for hybrid-functional band structures on this
 
 ---------------------------------------------------------------------------------------------------
 ## 7. Job scripts
+- **coaraci, lacuna (2026-12-08):** `sbatch_coaraci.sh`/`job_sequential.sh` NÃO usam `run_watched` nem `--exclusive --mem=0` (regra do CLAUDE.md). Até corrigir no repo, usar job próprio que faz `source common.sh` + `job_watchdog.sh` e redefine `run_cp2k` com `run_watched` (modelo: `ZrO2/.../fixed_core6/job.sh`).
 ### access (jobs/, current)
 - `common.sh`: module cp2k/2026.1, CP2K_DATA_DIR, OMP_*; `run_cp2k` = mpiexec + rank check; `is_done` by RUN_TYPE (OPT banner / ENDED+energy);
   `run_dir` resumes from `<project>-1.restart` (renames the old .out), writes `status.txt` (OK / IN_PROGRESS / FAILED). Does NOT yet detect `[max_iter]`.
