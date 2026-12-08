@@ -141,3 +141,4 @@ Ao modificar um CHGCAR (ex.: inverter a magnetização), manter a largura de cad
 - O rebuild com `finite_diff.o ... private FC = mpif90` (seção de 12-04) **não** resolveu o teste SiO2 `IBRION=6` da FAST (job 3929414): ainda falha.
 - (2026-12-07) Cadeia com `LSTOP`: quando a parada cai no 1º passo iônico do segmento, o `CONTCAR` sai igual ao `POSCAR` (íons não movidos) e o elo seguinte repete o passo; com `IBRION=2` o histórico do CG também se perde a cada reinício. Segmento precisa caber ≥2 passos iônicos, senão a cadeia não avança: conferir `POSCAR` × `POSCAR.orig`.
 - (2026-12-07) Filtro do `sbatch`: `--mem=0` recusado; `--constraint=sr|bc` recusado (usar `cpu|amd|intel|avx512`).
+- (2026-12-07) CPU multi-nó no Picasso: UCX `ibv_reg_mr: Cannot allocate memory` em `MPI_Alltoall` antes do 1º SCF; resolveu com `export UCX_TLS=self,sm,ud` + `mpirun -x UCX_TLS` (job 3933635, 2×128 AMD, KPAR=2).
