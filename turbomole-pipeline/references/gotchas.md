@@ -204,3 +204,6 @@ Conteúdo: [define](#define-e-input) · [Funcionais/TD-DFT](#funcionais-e-propri
 - Binários `*_gpu`: `ldd` diz `not a dynamic executable` (pilha executável + SELinux), mas rodam normalmente; não alterar o ELF. Libs: `LD_TRACE_LOADED_OBJECTS=1 <bin>`. CUDA 11.8 via wheels `nvidia-cuda-runtime-cu11`/`nvidia-cublas-cu11`.
 - `TTEST` precisa de disco local: copiar `TURBOTEST` para `/localscratch/users/$USER` (não `/localscratch/$USER`).
 - A100: `TTEST --short gpgpu` 31/33; falham só `Ar.fsCDGW.2c` e `.FP32` (GW).
+
+- **ZPE: `freeh` escala por 0,9914 por padrão** (imprime `zpe=` já escalado); somar frequências do `vibspectrum` dá o valor sem escala. Não misturar as duas na mesma tabela (Ni 1351,5 × 1340 kJ/mol, 2026-12-08).
+- **Raman UHF:** `egrad` com `$scfinstab polly` + `intense` funciona em dupleto (Cu(II), 67 átomos, 48 núcleos, ~1,4 h).
