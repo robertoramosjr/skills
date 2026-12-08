@@ -144,3 +144,6 @@ Ao modificar um CHGCAR (ex.: inverter a magnetização), manter a largura de cad
 - (2026-12-07) CPU multi-nó no Picasso: UCX `ibv_reg_mr: Cannot allocate memory` em `MPI_Alltoall` antes do 1º SCF; resolveu com `export UCX_TLS=self,sm,ud` + `mpirun -x UCX_TLS` (job 3933635, 2×128 AMD, KPAR=2).
 - (2026-12-08) phonopy: recarregar `phonopy_disp.yaml` com o MESMO `symprec` da geração (`load(..., symprec=1e-3)`); com o default 1e-5, célula com defeito quase simétrica dá `Input forces are not enough to calculate force constants`.
 - (2026-12-08) Picasso: cota por NÚMERO de arquivos (80 mil) em `$HOME` e `$SCRATCH`; um venv com TensorFlow+CUDA tem 37 mil (21 mil são `tensorflow/include`, dispensáveis em execução).
+
+## 2026-12-08 — Fônons Γ de diagnóstico: um lado de cada par ± basta
+Com pares ±u do phonopy já calculados, usar só um lado (menos F0) reproduziu o espectro completo (célula de 79 át.: Σf 1127,93 × 1127,9 THz; 126 em vez de 252 estáticos). Antes de usar em sistema novo, conferir nos dados completos de um caso parecido. Para número de publicação, manter o ±.
