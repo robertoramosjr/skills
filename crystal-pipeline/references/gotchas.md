@@ -98,3 +98,7 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 ## OPTGEOM em metal com BROYDEN: SCF falso a partir do 2º ponto — visto 2026-12-03 (Nb4AlC3/V4AlC3, 16 át., harpia)
 - FULLOPTG com `FMIXING 80` + `BROYDEN 0.0001 50 2` + `SMEAR 0.001`: ponto 1 normal; depois E salta (HSE06: −1168 → −88797 Ha, gradientes `*****`, e o SCF ainda imprime `CONVERGENCE`), ou `MIXFG3 TOO MANY ITERATIONS`, ou NaN/SIGSEGV. 1 de 14 otimizações (12 PBE-D3 + 2 HSE06-D3) convergiu. Causa NÃO testada (suspeita: Broyden + densidade do passo anterior).
 - Piloto SP com BROYDEN passar não valida a receita para OPTGEOM. Conferir E e volume ponto a ponto; `SCF ENDED - CONVERGENCE` sozinho não basta.
+
+## OPTGEOM em metal: BROYDEN + NOGUESS (2026-12-08, V4AlC3 PBE-D3, 8×8×1)
+- `FMIXING 30` + `BROYDEN 0.0001 50 2` + `NOGUESS` no bloco OPTGEOM: `OPT END - CONVERGED` em 12 pontos. A mesma malha sem BROYDEN oscilou no SCF do ponto 1. Não testado em híbrido.
+- `job_crystal.sh` não traz `--mail-user/--mail-type`; a regra de e-mail exige uma cópia com essas linhas no cabeçalho (opções só na linha do `sbatch` se perdem na ressubmissão).
