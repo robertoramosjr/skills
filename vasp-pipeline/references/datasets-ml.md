@@ -17,4 +17,5 @@ Estratégia de publicação (usuário): artigo de benchmark de mono-dopagens (te
 ## Sinal do virial (2026-12-08, BaZrS3)
 - DeePMD `virial.npy` = linha `Total` do tensor de stress do OUTCAR (eV), mesmo sinal; com ASE: `-V*atoms.get_stress(voigt=False)`. Um conjunto inteiro foi treinado com o sinal trocado e o modelo errou o parâmetro de rede no NPT (−3,7 %), sem nada anormal em E e F.
 - Teste obrigatório antes de treinar: onde o volume varia, `P = tr(virial)/(3V)` tem de cair com V (`-dP/dlnV` ≈ +B, positivo) em CADA sistema; e conferir 1 frame contra o OUTCAR de origem.
+- Com pymatgen/`vasprun.xml` (stress em kB, convenção VASP): `virial = +stress*V/1602.1766`. `-stress*V` (em `prepare_ml_data.py` e `extract_qbc_static.py`, access, 2026-12-08) inverte o sinal.
 - Antes de gerar frames novos, comparar com os manifestos já rotulados (84 frames de strain foram calculados duas vezes).
