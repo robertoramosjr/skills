@@ -170,3 +170,7 @@ Nomes de pasta e de trabalho (`Ag_TeO_N1`, `Ag_O_F_OK`, `conf_03`, `top1`) **nã
 2. **Macros de periódico:** o campo `Journal` usa a macro de `bibliography/jshort_2026.bib` (`Journal = JPhysChemRefData`, `PhysRevB`, `JChemPhys`…), sem aspas e sem nome por extenso. `grep -n "@string" jshort_2026.bib` para achar; se não existir, acrescentar a macro em jshort.
 3. **DOI:** todo artigo leva `Doi = {…}`, verificado no Crossref (`curl -s "https://api.crossref.org/works/<doi>"` ou `query.bibliographic=`), nunca de memória. Sem DOI no Crossref (livros, monografias, suplementos antigos) → omitir o campo e dizer isso ao usuário; cuidado: DOI de *erratum* não é o do artigo.
 4. Formato: copiar uma entrada vizinha (`Title/Author/Journal/Year/Number/Pages/Volume/Doi`, `=` alinhado, autores `L. Wang and T. Maxisch`); chave `Sobrenome_pagina_ano`. Depois do build, conferir no PDF que a referência saiu no mesmo estilo das outras.
+
+## Armadilhas de compilação na access (2026-12-08)
+- `pdflatex` do sistema não tem `babel` `brazil` ("Unknown option"): para PDF em pt-BR, usar o env `writing_env`/`texbuild` ou compilar sem babel (`\hyphenpenalty=10000`, `\renewcommand{\refname}{Referências}`).
+- `pdflatex -output-directory=D arq.tex` pode ler um `arq.tex` velho que esteja em `D` em vez do da pasta atual, com rc=0: usar `D` limpo e passar `./arq.tex`.
