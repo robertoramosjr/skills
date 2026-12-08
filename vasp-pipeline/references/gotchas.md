@@ -142,3 +142,5 @@ Ao modificar um CHGCAR (ex.: inverter a magnetização), manter a largura de cad
 - (2026-12-07) Cadeia com `LSTOP`: quando a parada cai no 1º passo iônico do segmento, o `CONTCAR` sai igual ao `POSCAR` (íons não movidos) e o elo seguinte repete o passo; com `IBRION=2` o histórico do CG também se perde a cada reinício. Segmento precisa caber ≥2 passos iônicos, senão a cadeia não avança: conferir `POSCAR` × `POSCAR.orig`.
 - (2026-12-07) Filtro do `sbatch`: `--mem=0` recusado; `--constraint=sr|bc` recusado (usar `cpu|amd|intel|avx512`).
 - (2026-12-07) CPU multi-nó no Picasso: UCX `ibv_reg_mr: Cannot allocate memory` em `MPI_Alltoall` antes do 1º SCF; resolveu com `export UCX_TLS=self,sm,ud` + `mpirun -x UCX_TLS` (job 3933635, 2×128 AMD, KPAR=2).
+- (2026-12-08) phonopy: recarregar `phonopy_disp.yaml` com o MESMO `symprec` da geração (`load(..., symprec=1e-3)`); com o default 1e-5, célula com defeito quase simétrica dá `Input forces are not enough to calculate force constants`.
+- (2026-12-08) Picasso: cota por NÚMERO de arquivos (80 mil) em `$HOME` e `$SCRATCH`; um venv com TensorFlow+CUDA tem 37 mil (21 mil são `tensorflow/include`, dispensáveis em execução).
