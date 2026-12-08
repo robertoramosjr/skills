@@ -102,3 +102,10 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 ## OPTGEOM em metal: BROYDEN + NOGUESS (2026-12-08, V4AlC3 PBE-D3, 8×8×1)
 - `FMIXING 30` + `BROYDEN 0.0001 50 2` + `NOGUESS` no bloco OPTGEOM: `OPT END - CONVERGED` em 12 pontos. A mesma malha sem BROYDEN oscilou no SCF do ponto 1. Não testado em híbrido.
 - `job_crystal.sh` não traz `--mail-user/--mail-type`; a regra de e-mail exige uma cópia com essas linhas no cabeçalho (opções só na linha do `sbatch` se perdem na ressubmissão).
+
+## Autovalores e populações a partir do `fort.9` (2026-12-08, Ag2SeO3 B3LYP, CRYSTAL 23.1.0.1)
+- `SETPRINT 66 -N` no SCF imprimiu só até a banda ocupada+4 (196 de 660): não fecha a contagem de elétrons com SMEAR alto.
+- Todas as bandas nos k do SCF: `BAND` no `properties` com uma linha por fila da malha (NSUB = nº de pontos da fila; 4 pontos × 660 bandas em 0,4 s). Uma execução por fila.
+- `fort.25` traz autovalores absolutos (Ha), por ponto k; `BAND.DAT` traz E − E_F.
+- `PPAN` no `properties` (<1 s) dá Mulliken por camada da densidade com SMEAR.
+- SMEAR num isolante com kT ≪ gap: a `EFERMI` impressa não é única (diferiu 1,4 eV do μ de neutralidade em kT = 0,1 eV); para σ ≥ 0,5 eV difere <1 meV.
