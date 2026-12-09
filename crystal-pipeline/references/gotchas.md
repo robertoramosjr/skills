@@ -109,3 +109,9 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 - `fort.25` traz autovalores absolutos (Ha), por ponto k; `BAND.DAT` traz E − E_F.
 - `PPAN` no `properties` (<1 s) dá Mulliken por camada da densidade com SMEAR.
 - SMEAR num isolante com kT ≪ gap: a `EFERMI` impressa não é única (diferiu 1,4 eV do μ de neutralidade em kT = 0,1 eV); para σ ≥ 0,5 eV difere <1 meV.
+
+## SP com walltime curto no `job_crystal.sh` recomeça do zero (2026-12-09, V4AlC3 HSE06-D3, job 1277 -> 1278)
+- `-t 02:00:00`: o job corta o CRYSTAL 20 min antes do fim e se ressubmete; `sacct` mostra COMPLETED sem o SCF ter convergido.
+- A ressubmissao nao repassa `-t` nem `-J` (volta aos valores do cabecalho: 3 dias, `cry`).
+- SP interrompido no SCF deixou `fort.9` vazio e o INPUT nao tinha `GUESSP`: o novo job repetiu os mesmos ciclos (1h39 perdidas).
+- SP hibrido: pedir walltime com folga (o padrao de 3 dias serve).
