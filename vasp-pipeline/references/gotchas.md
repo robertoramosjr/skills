@@ -147,3 +147,9 @@ Ao modificar um CHGCAR (ex.: inverter a magnetização), manter a largura de cad
 
 ## 2026-12-08 — Fônons Γ de diagnóstico: um lado de cada par ± basta
 Com pares ±u do phonopy já calculados, usar só um lado (menos F0) reproduziu o espectro completo (célula de 79 át.: Σf 1127,93 × 1127,9 THz; 126 em vez de 252 estáticos). Antes de usar em sistema novo, conferir nos dados completos de um caso parecido. Para número de publicação, manter o ±.
+
+## 2026-12-09 — LAMMPS (pip) + `pair_style deepmd` + MD DeePMD
+- `deepmd-kit[lmp]` exige `lammps` na versão EXATA do METADATA (3.1.3 → `2025.7.22.2.0`). Com `.4.0` o plugin carrega, mas o `run` falha com `All pair coeffs are not set` (igual com qualquer modelo). Conferir: `grep -i "Requires-Dist: lammps" …/deepmd_kit-*.dist-info/METADATA`.
+- Plugin: `LAMMPS_PLUGIN_PATH=<site-packages>/deepmd/lib`; `libmpi.so.12` vem do pip `mpich` e `--target` NÃO instala a lib (usar `--prefix` e pôr `lib/` + `lib/mpich` no `LD_LIBRARY_PATH`); torch tem de ser `2.10.0` (CPU serve), `UCX_TLS=self,sm UCX_NET_DEVICES=none`.
+- Rodar por `python run_lmp.py` SEM `-I`: o modo isolado ignora `PYTHONPATH` e o `lammps` instalado com `--target` some. Cota de arquivos: o torch CPU são 12,5 mil.
+- Antes de culpar o virial de um potencial: P=tr(virial)/3V DFT×DP nos frames rotulados. Célula Ca4 a volume pristino tem P DFT negativa (−8…−17 kbar) de verdade; o erro do modelo é a diferença (AL4: 0,3–1,2 kbar RMSE).
