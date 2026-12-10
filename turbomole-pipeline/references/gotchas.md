@@ -207,3 +207,4 @@ Conteúdo: [define](#define-e-input) · [Funcionais/TD-DFT](#funcionais-e-propri
 
 - **ZPE: `freeh` escala por 0,9914 por padrão** (imprime `zpe=` já escalado); somar frequências do `vibspectrum` dá o valor sem escala. Não misturar as duas na mesma tabela (Ni 1351,5 × 1340 kJ/mol, 2026-12-08).
 - **Raman UHF:** `egrad` com `$scfinstab polly` + `intense` funciona em dupleto (Cu(II), 67 átomos, 48 núcleos, ~1,4 h).
+- **`riper` aborta (`too long file name in localfile`) com `TURBOTMPDIR` longo** (2026-12-10, 8.0.1): usar caminho curto (`/tmp/<jobnum>/x`).
