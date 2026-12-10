@@ -141,3 +141,7 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 ## harpia: par16/par8 e SCF divergente (2026-12-10)
 - O limite das QoS `harpia_16`/`harpia_8` é `GrpTRES cpu=16`/`cpu=8`: vale para a **partição inteira, somando todos os usuários**. Cancelar um job para reenviar pode perder a vaga (job de outro usuário entrou 2 s depois). Antes de `scancel` + `sbatch`, olhar `squeue -p par16 -a`.
 - Metal 2D com SMEAR, `FMIXING 30`, 1º SCF de FREQCALC (Nb4C3H2): oscilou ~27 Ha acima por 142 ciclos, com o mesmo input que convergiu para O/F/OH. Com `BROYDEN 0.0001 50 2` a energia chegou ao valor correto em ~30 ciclos. Vigiar os primeiros ~50 ciclos de qualquer SCF novo.
+
+## FREQCALC com BROYDEN (2026-12-10, Nb4C3 + H, PBE-D3, job 1313)
+- `BROYDEN 0.0001 50 2` convergiu o SCF central, mas o SCF de um ponto deslocado divergiu desde o ciclo 2 até `NaN` + SIGSEGV (causa provável, não isolada).
+- `job_crystal.sh` não copia `FREQINFO.DAT` do scratch: não há `RESTART` de FREQCALC depois de uma falha.
