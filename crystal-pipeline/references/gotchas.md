@@ -146,3 +146,8 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 - `BROYDEN 0.0001 50 2` convergiu o SCF central, mas o SCF de um ponto deslocado divergiu desde o ciclo 2 até `NaN` + SIGSEGV (causa provável, não isolada).
 - `job_crystal.sh` não copia `FREQINFO.DAT` do scratch: não há `RESTART` de FREQCALC depois de uma falha.
 - Reenvio (job 1315) sem `BROYDEN` e com `GUESSP` do `fort.9` da corrida falhada: SCF central 10 ciclos, deslocamentos 10–11, terminou. As duas mudanças foram juntas: a causa segue não isolada.
+
+## `fort.34` escrito à mão e CONFCNT em 2D (2026-12-10)
+- Matrizes de simetria cartesianas no `fort.34`: gravar as linhas de R (r' = R r + v). Com a transposta, eixos de ordem 3 dão `ERROR **** MULTIP **** SYMMOPS DO NOT FORM A GROUP` (operações de ordem 2 não acusam).
+- `SCELCONF` + `CONFCNT` funciona em monocamada 2D (`EXTERNAL`); o rótulo é o do átomo na célula primitiva.
+- `GRADCAL` vai no bloco SCF; no bloco de geometria: `KEYWORD GRADCAL NOT ALLOWED`.
