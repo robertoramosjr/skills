@@ -123,3 +123,11 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 - Metal com poucos k: E_F do SCF e do NEWK diferiram 0,096 eV; `bands.csv` usa o do SCF e a DOS o do NEWK: alinhar antes de plotar lado a lado.
 - `cry_parse.py kconv` quebra (TypeError) se alguma malha não terminou (corrigir no script).
 - V4C3 2D, 4×4×1, FULLOPTG com BROYDEN+NOGUESS: SIGSEGV no ponto 2 (causa não identificada).
+
+## Colapso de OPTGEOM, frequências em fragmento e jobs curtos (2026-12-10, Nb4C3Tx/V4C3, CRYSTAL 23.1.0.1)
+- FULLOPTG 2D (`o_top`): trust radius cresceu até o teto padrão 4,0; no ponto 12 a `PREDICTED ENERGY CHANGE` foi −3,84 Ha e `MAX DISPLAC.` 3,49 (corridas sãs do estudo: ≤ 0,05 e ≤ 0,27); ponto seguinte E −492 → −6942 Ha com `SCF ENDED - CONVERGENCE`, depois `WBECKE_F NEIGHBOR LIST TOO BIG`. Refeito da última geometria sã com `MAXTRADIUS 0.5` (bloco OPTGEOM): convergiu em 9 pontos. Visto uma vez.
+- Antes de refazer: tirar `OPTINFO.DAT`/`HESSOPT.DAT`/`fort.9` da pasta (o job acrescenta `RESTART` sozinho).
+- No mesmo `o_top`, o ponto 2 teve `SCF ENDED - TOO MANY CYCLES` (1500, ~2,4 h) e o optimizer seguiu.
+- `FREQCALC` + `FRAGMENT` remove a simetria: `GUESSP` de um `fort.9` simétrico aborta com `ERROR **** READFG **** RESTART NOT POSSIBLE - SYMMETRY INCOMPATIBILITY`.
+- Base all-electron (V): a janela padrão do `cry_props.py` pegou caroço (DOS com passo 90 meV); `--bands-below 15` (a partir da 1ª banda de valência) → 8 meV.
+- `job_crystal.sh` em partição de 30 min: margem de ressubmissão (90 min) e corte de 20 min antes do fim não cabem; usar `--export=ALL,RESUBMIT_MARGIN_MIN=5` e só para cálculos de poucos minutos.
