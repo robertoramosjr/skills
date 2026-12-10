@@ -30,6 +30,13 @@ CLAUDE.md global (versionado aqui em `global/CLAUDE.md`):
 [ -e ~/.claude/CLAUDE.md ] && [ ! -L ~/.claude/CLAUDE.md ] && mv ~/.claude/CLAUDE.md ~/.claude/CLAUDE.md.bak
 ln -sfn ~/skills/global/CLAUDE.md ~/.claude/CLAUDE.md
 ```
+Modelos (Sonnet principal, Opus advisor/planejamento, Haiku tarefas pequenas; regra em `global/CLAUDE.md`) — requer Claude Code ≥ 2.1.293:
+```bash
+mkdir -p ~/.claude/agents
+for f in ~/skills/global/agents/*.md; do ln -sfn "$f" ~/.claude/agents/$(basename "$f"); done
+```
+e em `~/.claude/settings.json`: `"model": "sonnet", "advisorModel": "opus"`.
+
 Hooks do cofre (captura automática ao fim/compactação da sessão; ver `~/cofre/PROTOCOL.md` §6) — em `~/.claude/settings.json` de cada máquina:
 ```json
 "hooks": {

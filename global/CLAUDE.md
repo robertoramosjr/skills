@@ -5,6 +5,11 @@
 - Faltou método, parâmetro ou armadilha → skill do código (`turbomole-pipeline`, `vasp-pipeline`, `cp2k-pipeline`) antes de adivinhar.
 - Problema novo em TURBOMOLE: `grep -n -i` no manual `~/skills/turbomole-pipeline/references/Turbomole_Manual_8-0.md` (nunca ler inteiro) antes de testar no cluster; citar no plano o §/linha.
 
+## Modelos (só Claude Code; pedido do usuário, 2026-12-10)
+- Principal: Sonnet. Advisor: Opus (`advisorModel`); consultar antes de fechar abordagem/plano, quando travar e antes de declarar concluído.
+- `superpowers:writing-plans`, revisão de plano e revisão de código: SEMPRE no subagente `opus-planner`, passando no pedido todo o contexto (objetivo, decisões, caminhos, restrições). `brainstorming` e `systematic-debugging` ficam na conversa principal, com consulta ao advisor.
+- Tarefa pequena, simples e bem definida: delegar ao `haiku-tarefas`, sem pedir autorização. Conferir o retorno antes de usar em decisão.
+
 ## Cofre (`~/cofre`): estado, pendências, jobs
 - Início: `git -C ~/cofre pull && python3 ~/cofre/tools/cofre.py start`. Projeto indicado → `cofre.py start <proj>` e só isso; nunca ler estado, `_log/`, handoff ou archive inteiros.
 - Coisa a fazer → `- [ ] (user|ia) texto — AAAA-MM-DD` em `## Pendente` da nota; nunca só na conversa.
