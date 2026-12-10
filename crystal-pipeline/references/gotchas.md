@@ -115,3 +115,11 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 - A ressubmissao nao repassa `-t` nem `-J` (volta aos valores do cabecalho: 3 dias, `cry`).
 - SP interrompido no SCF deixou `fort.9` vazio e o INPUT nao tinha `GUESSP`: o novo job repetiu os mesmos ciclos (1h39 perdidas).
 - SP hibrido: pedir walltime com folga (o padrao de 3 dias serve).
+
+## Monocamada 2D metálica Nb4C3 e V4C3 (2026-12-10, CRYSTAL 23.1.0.1)
+- Nb4C3 HSE06-D3 SP 11×11×1: com `BROYDEN 0.0001 50 2` o SCF oscilou (40 ciclos, saltos de dezenas de Ha); sem BROYDEN, `FMIXING 30` + `GUESSP` do `fort.9` PBE: 11 ciclos.
+- Teste FM: não usar `GUESSP` de uma solução que colapsou para NM (apaga o `ATOMSPIN`).
+- Bandas 2D hexagonal: `KPATH_CRYSTAL` Γ-M-K-Γ escrito à mão (ISS 6: `0 0 0 0 -3 0`, `0 -3 0 -2 -2 0`, `-2 -2 0 0 0 0`); `cry_props.py` precisa de `--newk N N 1` (o default multiplica o 3º eixo por 3).
+- Metal com poucos k: E_F do SCF e do NEWK diferiram 0,096 eV; `bands.csv` usa o do SCF e a DOS o do NEWK: alinhar antes de plotar lado a lado.
+- `cry_parse.py kconv` quebra (TypeError) se alguma malha não terminou (corrigir no script).
+- V4C3 2D, 4×4×1, FULLOPTG com BROYDEN+NOGUESS: SIGSEGV no ponto 2 (causa não identificada).
