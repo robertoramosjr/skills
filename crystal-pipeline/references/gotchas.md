@@ -131,3 +131,13 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 - `FREQCALC` + `FRAGMENT` remove a simetria: `GUESSP` de um `fort.9` simétrico aborta com `ERROR **** READFG **** RESTART NOT POSSIBLE - SYMMETRY INCOMPATIBILITY`.
 - Base all-electron (V): a janela padrão do `cry_props.py` pegou caroço (DOS com passo 90 meV); `--bands-below 15` (a partir da 1ª banda de valência) → 8 meV.
 - `job_crystal.sh` em partição de 30 min: margem de ressubmissão (90 min) e corte de 20 min antes do fim não cabem; usar `--export=ALL,RESUBMIT_MARGIN_MIN=5` e só para cálculos de poucos minutos.
+
+## Retomada de SP e reenvio no `job_crystal.sh` (2026-12-10, teste real jobs 1305–1312, Nb4C3 HSE06)
+- `fort.79` só é gravado com `SAVEWF` no INPUT (o script acrescenta em SP). Retomada: `fort.79` → `fort.20` + `GUESSP`.
+- Retomar de SCF longe da convergência (último |DETOT| 1,7 Ha) divergiu (até +282 Ha): o script só salva com |DETOT| < 0,1.
+- Cadeia de 3 jobs de 15 min convergiu com a mesma energia do SP contínuo (diferença 6e-8 Ha).
+- Reenvio agora preserva `-J`, `-t`, `-o`, `-e`; margem = min(90, walltime/4); corte = min(20, walltime/6).
+
+## harpia: par16/par8 e SCF divergente (2026-12-10)
+- O limite das QoS `harpia_16`/`harpia_8` é `GrpTRES cpu=16`/`cpu=8`: vale para a **partição inteira, somando todos os usuários**. Cancelar um job para reenviar pode perder a vaga (job de outro usuário entrou 2 s depois). Antes de `scancel` + `sbatch`, olhar `squeue -p par16 -a`.
+- Metal 2D com SMEAR, `FMIXING 30`, 1º SCF de FREQCALC (Nb4C3H2): oscilou ~27 Ha acima por 142 ciclos, com o mesmo input que convergiu para O/F/OH. Com `BROYDEN 0.0001 50 2` a energia chegou ao valor correto em ~30 ciclos. Vigiar os primeiros ~50 ciclos de qualquer SCF novo.

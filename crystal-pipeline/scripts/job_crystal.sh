@@ -2,7 +2,7 @@
 # job_crystal.sh -- CRYSTAL23 on harpia. Runs one or MANY run dirs sequentially in one allocation
 # (VASP-rito style, like bash_stress_coaraci.sh): converged dirs are skipped, an interrupted OPTGEOM is
 # restarted (RESTART + OPTINFO.DAT + fort.9->fort.20), and the job resubmits itself when the walltime
-# left is below RESUBMIT_MARGIN_MIN (default 90 min, as the VASP script).
+# left is below min(RESUBMIT_MARGIN_MIN (default 90), walltime/4). An interrupted SP restarts from fort.79.
 #
 # Usage:
 #   sbatch job_crystal.sh DIR [DIR ...]             # DIR has INPUT, or is a parent whose subdirs have INPUT
@@ -64,14 +64,57 @@ launcher() {   # $1 = crystal | props  -> sets CMD and OMP_NUM_THREADS (call WIT
 source ~/skills/global/job_watchdog.sh              # mandatory (user rule 2026-11-12); stdin preserved since 2026-11-17
 export WATCHDOG_IDLE_SEC=${WATCHDOG_IDLE_SEC:-7200}  # hybrid gradients can go >1 h without writing
 
-remaining_min() {  # walltime left (min), from squeue %L
-  local s; s=$(squeue -h -j "${SLURM_JOB_ID:-0}" -o %L 2>/dev/null)
-  [ -z "$s" ] || [ "$s" = "UNLIMITED" ] && { echo 99999; return; }
-  local d=0 h=0 m=0 a b c; [[ $s == *-* ]] && { d=${s%%-*}; s=${s#*-}; }
+# >>> helpers (unit-testable; walltime, resubmission and SP restart)
+to_min() {  # Slurm time [d-]hh:mm:ss | mm:ss -> minutes
+  local s=$1 d=0 h=0 m=0 a b c; [[ $s == *-* ]] && { d=${s%%-*}; s=${s#*-}; }
   IFS=: read -r a b c <<< "$s"
   if [ -n "${c:-}" ]; then h=$a; m=$b; elif [ -n "${b:-}" ]; then m=$a; fi
   echo $(( 10#$d*1440 + 10#$h*60 + 10#$m ))
 }
+remaining_min() {  # walltime left (min), from squeue %L
+  local s; s=$(squeue -h -j "${SLURM_JOB_ID:-0}" -o %L 2>/dev/null)
+  [ -z "$s" ] || [ "$s" = "UNLIMITED" ] && { echo 99999; return; }
+  to_min "$s"
+}
+job_field() {  # $1 = field of `scontrol show job`
+  scontrol show job "${SLURM_JOB_ID:-0}" 2>/dev/null | grep -o "\b$1=[^ ]*" | head -1 | cut -d= -f2-
+}
+walltime_setup() {  # MARGIN: resubmit below this; CUT: stop CRYSTAL this long before the end (both fit short queues)
+  local t; t=$(job_field TimeLimit); if [[ $t == *:* ]]; then t=$(to_min "$t"); else t=99999; fi
+  MARGIN=$(( t / 4 < RESUBMIT_MARGIN_MIN ? t / 4 : RESUBMIT_MARGIN_MIN ))
+  CUT=$(( t / 6 < 20 ? t / 6 : 20 )); (( CUT < 1 )) && CUT=1
+  return 0
+}
+resubmit() {
+  echo "[resubmit] $(remaining_min) min left (margin ${MARGIN}): sbatch again"
+  # keep partition, resources, name, walltime and logs of the running job (CLI overrides are not inherited)
+  local name time out err
+  name=$(job_field JobName); time=$(job_field TimeLimit); out=$(job_field StdOut); err=$(job_field StdErr)
+  cd "$SUBMIT_DIR"; sbatch -p "${SLURM_JOB_PARTITION:-par48a}" --ntasks="${SLURM_NTASKS:-24}" \
+    --cpus-per-task="${SLURM_CPUS_PER_TASK:-2}" --mem="${SLURM_MEM_PER_NODE:-43200}M" \
+    -J "$name" -t "$time" -o "${out//$SLURM_JOB_ID/%j}" -e "${err//$SLURM_JOB_ID/%j}" \
+    --export=ALL,LAYOUT=$LAYOUT "$SELF" $([ $PROPS = 1 ] && echo --props) "${ARGS[@]}"; exit 0
+}
+sp_input() { ! grep -qE "^(OPTGEOM|FREQCALC)" INPUT; }
+scf_near_convergence() {  # $1 = crystal.out: last |DETOT| < 0.1 Ha (a rougher density made the restart diverge)
+  grep -a "^ CYC " "$1" 2>/dev/null | tail -1 | awk '{for (i=1;i<NF;i++) if ($i=="DETOT") d=$(i+1)+0}
+    END {if (d<0) d=-d; exit !(NR && d<0.1)}'
+}
+save_restart() {  # $1 = rc, $2 = dir (cwd = work): keep the density only after a walltime cut of a nearly converged SP
+  if [ "$1" -eq 124 ] && sp_input && [ -s fort.79 ] && scf_near_convergence "$2/crystal.out"; then cp fort.79 "$2/fort.79"
+  else rm -f "$2/fort.79"; fi
+}
+add_scf_keyword() {  # $1 = keyword without data, placed before the last END of INPUT (once)
+  grep -q "^$1" INPUT || sed -i "$(grep -n '^END' INPUT | tail -1 | cut -d: -f1)i $1" INPUT
+}
+prepare_sp_restart() {  # $1 = dir (cwd = work), SP only: SAVEWF makes CRYSTAL write fort.79; restart = fort.20 + GUESSP
+  sp_input || return 0
+  add_scf_keyword SAVEWF
+  [ -s "$1/fort.79" ] || return 0
+  cp "$1/fort.79" fort.20; add_scf_keyword GUESSP
+  echo "restart SCF of $1 from fort.79"
+}
+# <<< helpers
 is_done() {  # $1 = dir
   local o="$1/crystal.out"
   [ -f "$o" ] && grep -aq "EEEEEEEEEE TERMINATION" "$o" && grep -aq "SCF ENDED - CONVERGENCE" "$o" || return 1
@@ -79,15 +122,8 @@ is_done() {  # $1 = dir
     grep -aq "OPT END - CONVERGED" "$o" "$1/SCFOUT.LOG" 2>/dev/null || return 1; fi
   return 0
 }
-resubmit() {
-  echo "[resubmit] $(remaining_min) min left (margin ${RESUBMIT_MARGIN_MIN}): sbatch again"
-  # keep the partition and resources of the running job (CLI overrides of the #SBATCH header are not inherited)
-  cd "$SUBMIT_DIR"; sbatch -p "${SLURM_JOB_PARTITION:-par48a}" --ntasks="${SLURM_NTASKS:-24}" \
-    --cpus-per-task="${SLURM_CPUS_PER_TASK:-2}" --mem="${SLURM_MEM_PER_NODE:-43200}M" \
-    --export=ALL,LAYOUT=$LAYOUT "$SELF" $([ $PROPS = 1 ] && echo --props) "${ARGS[@]}"; exit 0
-}
-
 SUBMIT_DIR=${SLURM_SUBMIT_DIR:-$PWD}
+walltime_setup
 DIRS=()
 for d in "${ARGS[@]}"; do
   d=$(readlink -f "$d")
@@ -111,20 +147,22 @@ for DIR in "${DIRS[@]}"; do
     continue
   fi
   if is_done "$DIR"; then echo "skip $DIR (converged)"; continue; fi
-  (( $(remaining_min) < RESUBMIT_MARGIN_MIN )) && resubmit
+  (( $(remaining_min) < MARGIN )) && resubmit
   cp "$DIR/INPUT" INPUT                             # Pcrystal reads the file INPUT; crystalOMP reads stdin
   [ -f "$DIR/fort.34" ] && cp "$DIR/fort.34" fort.34
-  [ -f "$DIR/fort.9" ] && cp "$DIR/fort.9" fort.20
+  [ -s "$DIR/fort.9" ] && cp "$DIR/fort.9" fort.20
   for f in OPTINFO.DAT HESSOPT.DAT; do [ -f "$DIR/$f" ] && cp "$DIR/$f" .; done
   if grep -q "^OPTGEOM" INPUT && [ -f OPTINFO.DAT ] && ! grep -q "^RESTART" INPUT; then
     sed -i '/^OPTGEOM/a RESTART' INPUT; echo "restart OPTGEOM in $DIR (OPTINFO.DAT found)"
   fi
+  prepare_sp_restart "$DIR"
   [ -f "$DIR/crystal.out" ] && mv "$DIR/crystal.out" "$DIR/crystal.out.$(date +%Y%m%d%H%M%S)"
-  # stop ~20 min before the walltime so files are copied back and the job can resubmit itself
-  LIMIT=$(( ($(remaining_min) - 20) * 60 )); (( LIMIT > 2592000 )) && LIMIT=2592000
+  # stop CUT min before the walltime so files are copied back and the job can resubmit itself
+  LIMIT=$(( ($(remaining_min) - CUT) * 60 )); (( LIMIT > 2592000 )) && LIMIT=2592000
   launcher crystal
   run_watched timeout --signal=TERM "$LIMIT" $CMD < INPUT > "$DIR/crystal.out" 2>&1; rc=$?
-  for f in fort.9 fort.34 OPTINFO.DAT HESSOPT.DAT SCFOUT.LOG; do [ -f $f ] && cp $f "$DIR/"; done
+  for f in fort.9 fort.34 OPTINFO.DAT HESSOPT.DAT SCFOUT.LOG; do [ -s $f ] && cp $f "$DIR/"; done
+  save_restart $rc "$DIR"
   ls opta* optc* >/dev/null 2>&1 && { mkdir -p "$DIR/opt_steps"; cp opta* optc* "$DIR/opt_steps/" 2>/dev/null; }
   grep -a -E "SCF ENDED|OPT END|ENERGY BAND GAP|TELAPSE" "$DIR/crystal.out" | tail -3
   if [ -f "$DIR/STALLED" ]; then echo "FAIL $DIR: STALLED (watchdog)"; continue; fi
