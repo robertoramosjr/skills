@@ -155,3 +155,6 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 ## OPTGEOM de metal 2×2: ponto 2 diverge (2026-12-10, Nb4C3 + O/F, PBE-D3, job 1317)
 - `FMIXING 30` + DIIS + `SMEAR 0.001`: ponto 1 convergiu do chute atômico (48 ciclos); ponto 2, partindo da densidade anterior, saltou para +2879 Ha no ciclo 2 e não voltou. `NOGUESS` proposto, ainda não testado nesse caso.
 - 920 AO, 6 operações: SCF + gradiente do ponto 1 = 579 s em 48 CPUs.
+
+## `cry_kpath.py`/`cry_props.py` em lâmina 2D (2026-12-10)
+- Tratam como 3D (caminho Γ–M–K–Γ–A–L–H…, NEWK 33×33×3). Em 2D: ficar só com os 3 primeiros segmentos do `KPATH_CRYSTAL` e passar `--newk 33 33 1`.
