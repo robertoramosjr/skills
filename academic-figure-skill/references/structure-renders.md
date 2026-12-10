@@ -61,6 +61,7 @@ conda create -y -n render_env -c conda-forge python=3.11 povray ase pillow numpy
 | Prenyl/alkyl chains stacked in depth | ring plane used as the view plane | use the best-fit plane of all atoms |
 | `Cannot open input file` with a path like `.../relatório_posdoc/...` | POV-Ray 3.7 cannot open paths with non-ASCII characters | run povray with `cwd=` the panel folder and bare file names (`+Iname.pov +Oname.png`); 2026-11-11, BaZrS3 `make_config_figure.py` |
 | Molecules small inside grid cells | common scale across conformers (intended) | accept, or use fewer columns |
+| Termination on the hcp site looks like a top site (hexagonal slab side view) | projection along Cartesian y puts the (1/3,2/3) column over the (0,0) column | view along the a vector (screen = y, z, x) and assert which column lies under the adsorbate (2026-12-10, Nb4C3) |
 
 ## Verification
 - Render one structure first and compare it side by side with the user's reference (colours, H/C/O size ratio, highlight) before rendering the rest.
