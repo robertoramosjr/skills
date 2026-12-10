@@ -37,6 +37,10 @@ Hooks do cofre (captura automática ao fim/compactação da sessão; ver `~/cofr
   "PreCompact": [{"hooks": [{"type": "command", "command": "python3 ~/cofre/tools/cofre.py capture --hook", "timeout": 30}]}]
 }
 ```
+Visual Drácula (padrão de todo cluster; checklist completo em `~/cofre/02_Memory/meta/novo-cluster.md`):
+```bash
+bash ~/skills/global/dracula_setup.sh   # paleta OSC, prompt, ls, less, vim, git, Claude theme dark-ansi; idempotente
+```
 ### Antigravity CLI (`agy`) — mesmas skills e mesmas regras globais (2026-11-07)
 ```bash
 curl -fsSL -o /tmp/agy-install.sh https://antigravity.google/cli/install.sh && less /tmp/agy-install.sh && bash /tmp/agy-install.sh   # instala em ~/.local/bin/agy
