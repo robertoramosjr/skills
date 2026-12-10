@@ -153,3 +153,8 @@ Com pares ±u do phonopy já calculados, usar só um lado (menos F0) reproduziu 
 - Plugin: `LAMMPS_PLUGIN_PATH=<site-packages>/deepmd/lib`; `libmpi.so.12` vem do pip `mpich` e `--target` NÃO instala a lib (usar `--prefix` e pôr `lib/` + `lib/mpich` no `LD_LIBRARY_PATH`); torch tem de ser `2.10.0` (CPU serve), `UCX_TLS=self,sm UCX_NET_DEVICES=none`.
 - Rodar por `python run_lmp.py` SEM `-I`: o modo isolado ignora `PYTHONPATH` e o `lammps` instalado com `--target` some. Cota de arquivos: o torch CPU são 12,5 mil.
 - Antes de culpar o virial de um potencial: P=tr(virial)/3V DFT×DP nos frames rotulados. Célula Ca4 a volume pristino tem P DFT negativa (−8…−17 kbar) de verdade; o erro do modelo é a diferença (AL4: 0,3–1,2 kbar RMSE).
+
+## AIMD de referência com velocidades zeradas: átomos congelados por simetria (2026-12-10, BaZrS3)
+- `POSCAR` relaxado com bloco de velocidades todo zero (ex. gravado pelo ASE) → VASP usa os zeros (T=0 no 1º passo) em vez de sortear em `TEBEG`. Com Nosé-Hoover (determinístico) a simetria se mantém: em Pnma o Zr está em centro de inversão e ficou parado (rms 0,023 Å × 0,54–0,64 de Ba/S a 900 K; 0,00–0,01 da E cinética), com ⟨T⟩=900 K "correto".
+- Efeito: Zr–S artificialmente estreito (mín/frame nunca < 2,44 Å) e um potencial bom pareceu defeituoso (320 estáticos extras).
+- **Regra:** MD de referência sem bloco de velocidades no `POSCAR` (ou com velocidades sorteadas/estrutura "rattled"), e conferir deslocamento/energia cinética **por espécie** antes de usar como referência; ⟨T⟩ sozinho não detecta.
