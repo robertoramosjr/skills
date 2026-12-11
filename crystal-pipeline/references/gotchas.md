@@ -158,3 +158,7 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 
 ## `cry_kpath.py`/`cry_props.py` em lâmina 2D (2026-12-10)
 - Tratam como 3D (caminho Γ–M–K–Γ–A–L–H…, NEWK 33×33×3). Em 2D: ficar só com os 3 primeiros segmentos do `KPATH_CRYSTAL` e passar `--newk 33 33 1`.
+
+## 2026-12-10 — slabs metálicos (Mxenes Nb/V, PBE-D3 e HSE06-D3)
+- `BROYDEN 0.0001 50 2` + `FMIXING 80` convergiu V4C3 FM HSE06-D3 (49 ciclos, onde só FMIXING 80 oscilou); o BROYDEN com os mesmos parâmetros precedeu divergência num SCF de FREQCALC (Nb4C3H2).
+- Supercélula 2×2 metálica (`FMIXING 30`): o SCF salta centenas a milhares de Ha no ciclo 2 e pode voltar só em 30–72 ciclos. Guard por energia (E(ciclo 1)+50 Ha no ciclo 30) é apertado demais: SCFs que convergiram estavam nesse limite.
