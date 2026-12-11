@@ -158,3 +158,7 @@ Com pares ±u do phonopy já calculados, usar só um lado (menos F0) reproduziu 
 - `POSCAR` relaxado com bloco de velocidades todo zero (ex. gravado pelo ASE) → VASP usa os zeros (T=0 no 1º passo) em vez de sortear em `TEBEG`. Com Nosé-Hoover (determinístico) a simetria se mantém: em Pnma o Zr está em centro de inversão e ficou parado (rms 0,023 Å × 0,54–0,64 de Ba/S a 900 K; 0,00–0,01 da E cinética), com ⟨T⟩=900 K "correto".
 - Efeito: Zr–S artificialmente estreito (mín/frame nunca < 2,44 Å) e o potencial pareceu defeituoso no critério Zr–S (320 estáticos extras).
 - **Regra:** MD de referência sem bloco de velocidades no `POSCAR` (ou com velocidades sorteadas/estrutura "rattled"), e conferir deslocamento/energia cinética **por espécie** antes de usar como referência; ⟨T⟩ sozinho não detecta.
+
+## 2026-12-11 — restart de AIMD Langevin e exit code do job.sh
+- Restart (`MDALGO=3`) com o mesmo `RANDOM_SEED` no INCAR repete o ruído estocástico a cada segmento: antes de cada restart, copiar o último `RANDOM_SEED` do `REPORT` para o INCAR.
+- Script que termina em `[ cond ] && touch DONE` sai com 1 quando a condição é falsa: `sacct` mostra FAILED num segmento bom e `afterok` quebra a cadeia. Usar `if …; then …; fi; exit 0`.
