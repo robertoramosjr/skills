@@ -20,6 +20,8 @@
 #   WATCHDOG_DIR       diretório observado (padrão $PWD no momento da chamada).
 # Não cobre deadlock em que o programa continua escrevendo; só inatividade de saída.
 # Stdin é preservado: `run_watched crystalOMP < INPUT` funciona (corrigido 2026-11-17; antes chegava /dev/null).
+# ARMADILHA (2026-12-11, bohr): em shell com job control (interativo/agente) o `setsid` desacopla e run_watched
+# retorna 0 na hora com o comando ainda rodando. Usar só em script não interativo (job.sh ou `bash -c`).
 
 run_watched() {
   local idle=${WATCHDOG_IDLE_SEC:-2700} grace=${WATCHDOG_GRACE_SEC:-900}
