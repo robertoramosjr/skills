@@ -63,3 +63,10 @@ def test_kconv_2d_n3_is_1(tmp_path):
     r, _ = deck(tmp_path, "--func", "PBE", geom=GEO2D, mode="kconv")
     meshes = [l.split()[1] for l in (tmp_path / "t" / "kmesh_map.txt").read_text().splitlines()[1:]]
     assert meshes and all(m.endswith("x1") for m in meshes)
+
+
+def test_numgrad_and_printforces(tmp_path):
+    _, d = deck(tmp_path, "--func", "PBE", "--smear", "0.0003", "--numgrad", "atoms", "--printforces", mode="atomopt")
+    assert "\nATOMONLY\n" in d and "\nNUMGRATO\n" in d and "\nPRINTFORCES\n" in d
+    assert d.index("NUMGRATO") < d.index("ENDOPT")
+    assert d.count("OPTGEOM") == 1 and d.count("ATOMONLY") == 1

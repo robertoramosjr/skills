@@ -1,0 +1,141 @@
+#!/bin/bash
+# job_crystal_bohr.pbs -- CRYSTAL23 on bohr (PBS). Porte do job_crystal.sh (harpia/SLURM).
+# Runs one or MANY run dirs in one allocation: converged dirs are skipped, an interrupted OPTGEOM/FREQCALC
+# is restarted, and the job resubmits itself (qsub) when the walltime left is below the margin.
+#
+# Usage (PBS has no positional args: everything goes by -v; DIRS separated by spaces):
+#   qsub -v DIRS="runs/a runs/b" ~/skills/crystal-pipeline/scripts/job_crystal_bohr.pbs
+#   qsub -v DIRS="s0.5 s1 s2 s3 s4",PACK=5 job_crystal_bohr.pbs   # 5 dirs AT THE SAME TIME, 8 threads each (40 cores)
+#   qsub -v DIRS=d,PROPS=1 job_crystal_bohr.pbs                   # properties < DIR/PROPS (needs DIR/fort.9)
+#   qsub -v DIRS=d,LAYOUT=hybrid|mpi job_crystal_bohr.pbs         # default omp (PACK=1 only for hybrid/mpi)
+# A DIR holds INPUT, or is a parent whose subdirs have INPUT. Success is decided by TEXT in crystal.out.
+# Test (queue `teste`, 5 cores, 20 min):  qsub -q teste -l nodes=1:ppn=5 -l walltime=00:20:00 -v WALL_MIN=5,CUT_MIN=2,...
+#
+# Rule (user): the job must really USE all 40 cores of par40: PACK*threads = ncore. Check with
+#   ssh <node> top -b -n2 -u roarj   after ~10 min.
+#PBS -N crystal
+#PBS -q par40
+#PBS -l nodes=1:ppn=40
+#PBS -l walltime=72:00:00
+#PBS -j oe
+# no `set -u`: bash 4.2 (CentOS 7) fails on empty arrays under it
+LEFT=()
+cd "${PBS_O_WORKDIR:-$PWD}"
+SELF=${SELF:-$HOME/skills/crystal-pipeline/scripts/job_crystal_bohr.pbs}   # PBS runs a spool copy: keep the real path
+: "${DIRS:?set DIRS with qsub -v DIRS=...}"
+PROPS=${PROPS:-0}; PACK=${PACK:-1}; LAYOUT=${LAYOUT:-omp}
+SUBMIT_DIR=$PWD
+START=$(date +%s)
+NCORE=$(wc -l < "${PBS_NODEFILE:-/dev/null}" 2>/dev/null); [ "${NCORE:-0}" -gt 0 ] || NCORE=$(nproc)
+
+source "$HOME/software/crystal_env.sh"              # explicit paths: `module load` fails silently in PBS
+source "$HOME/skills/global/job_watchdog.sh"        # mandatory (user rule 2026-11-12)
+export WATCHDOG_IDLE_SEC=${WATCHDOG_IDLE_SEC:-7200}  # FREQCALC/numerical gradients can go >1 h without writing
+export OMP_DYNAMIC=FALSE MKL_DYNAMIC=FALSE
+[ "$PACK" -gt 1 ] && [ "$LAYOUT" != omp ] && { echo "FAIL: PACK>1 only with LAYOUT=omp"; exit 1; }
+[ $(( NCORE % PACK )) -eq 0 ] || { echo "FAIL: PACK=$PACK does not divide $NCORE cores"; exit 1; }
+NTHR=$(( NCORE / PACK ))
+
+# --- walltime: PBS walltime starts at job start, so elapsed since START is enough ---------------------------
+to_min() { local a b c; IFS=: read -r a b c <<< "$1"; echo $(( 10#${a:-0}*60 + 10#${b:-0} )); }   # hh:mm:ss -> min
+if [ -z "${WALL_MIN:-}" ]; then
+  WT=$(qstat -f "${PBS_JOBID:-0}" 2>/dev/null | sed -n 's/^ *Resource_List.walltime = //p' | head -1)
+  WALL_MIN=$([ -n "$WT" ] && to_min "$WT" || echo 4320)
+fi
+MARGIN_MIN=${MARGIN_MIN:-$(( WALL_MIN / 4 < 90 ? WALL_MIN / 4 : 90 ))}
+CUT_MIN=${CUT_MIN:-$(( WALL_MIN / 6 < 20 ? WALL_MIN / 6 : 20 ))}; [ "$CUT_MIN" -ge 1 ] || CUT_MIN=1
+remaining_min() { echo $(( WALL_MIN - ( $(date +%s) - START ) / 60 )); }
+
+is_done() {  # $1 = dir
+  local o="$1/crystal.out"
+  [ -f "$o" ] && grep -aq "EEEEEEEEEE TERMINATION" "$o" && ! grep -aq "ERROR \*\*\*\*" "$o" || return 1
+  grep -q "^OPTGEOM" "$1/INPUT" && { grep -aq "OPT END - CONVERGED" "$o" || return 1; }
+  grep -aq "SCF ENDED - CONVERGENCE" "$o" || grep -q "^FREQCALC" "$1/INPUT" || return 1
+  return 0
+}
+add_before_end() {  # $1 = keyword line, put before the last END of INPUT (once)
+  grep -q "^$1" INPUT || sed -i "$(grep -n '^END' INPUT | tail -1 | cut -d: -f1)i $1" INPUT
+}
+
+resubmit() {   # $@ = dirs still pending
+  local pend="$*" name=${PBS_JOBNAME:-crystal} wt
+  wt=$(printf '%02d:%02d:00' $(( WALL_MIN / 60 )) $(( WALL_MIN % 60 )))
+  echo "[resubmit] $(remaining_min) min left: qsub again with: $pend"
+  cd "$SUBMIT_DIR"
+  if qsub -N "$name" -q "${PBS_QUEUE:-par40}" -l nodes=1:ppn="$NCORE" -l walltime="$wt" \
+       -v DIRS="${pend// /:}",PACK="$PACK",LAYOUT="$LAYOUT",PROPS="$PROPS",WALL_MIN="$WALL_MIN",MARGIN_MIN="$MARGIN_MIN",CUT_MIN="$CUT_MIN",SELF="$SELF" "$SELF"; then exit 0
+  else echo "RESUBMIT FAILED (qsub unavailable from the node?): rerun by hand: qsub -v DIRS=\"$pend\" $SELF"; exit 3; fi
+}
+
+run_dir() {   # $1 = dir, $2 = cpu list for taskset ('' = all), runs in a scratch dir; echoes one status line
+  local DIR=$1 CPUS=$2 WORK rc=0 LIMIT CMD
+  WORK=$HOME/scratch/crystal23/${PBS_JOBID:-local$$}/$(printf %s "$DIR" | md5sum | cut -c1-8); mkdir -p "$WORK"; chmod 700 "$WORK"
+  cd "$WORK"; rm -f "$DIR/STALLED" "$DIR/.cut"
+  export WATCHDOG_DIR="$DIR" WATCHDOG_LOG="$DIR/watchdog.log"
+  local TS=""; [ -n "$CPUS" ] && TS="taskset -c $CPUS"
+  if [ "$PROPS" = 1 ]; then
+    [ -f "$DIR/fort.9" ] && [ -f "$DIR/PROPS" ] || { echo "FAIL $DIR: needs fort.9 and PROPS"; return; }
+    cp "$DIR/fort.9" fort.9; cp "$DIR/PROPS" PROPS; cp PROPS INPUT
+    export OMP_NUM_THREADS=$NTHR
+    run_watched $TS properties < PROPS > "$DIR/props.out" 2>&1
+    for f in fort.25 DOSS.DAT BAND.DAT; do [ -f $f ] && cp $f "$DIR/"; done
+    if grep -aq "EEEEEEEEEE TERMINATION" "$DIR/props.out" && ! grep -aq "ERROR \*\*\*\*" "$DIR/props.out"; then echo "OK props $DIR"
+    else echo "FAIL props $DIR: $(grep -a ERROR "$DIR/props.out" | head -2)"; fi
+    return
+  fi
+  cp "$DIR/INPUT" INPUT
+  [ -f "$DIR/fort.34" ] && cp "$DIR/fort.34" fort.34
+  [ -s "$DIR/fort.9" ] && cp "$DIR/fort.9" fort.20
+  for f in OPTINFO.DAT HESSOPT.DAT FREQINFO.DAT; do [ -f "$DIR/$f" ] && cp "$DIR/$f" .; done
+  if grep -q "^OPTGEOM" INPUT && [ -f OPTINFO.DAT ] && ! grep -q "^RESTART" INPUT; then
+    sed -i '/^OPTGEOM/a RESTART' INPUT; echo "restart OPTGEOM in $DIR"; fi
+  if grep -q "^FREQCALC" INPUT && [ -f FREQINFO.DAT ] && ! grep -A12 "^FREQCALC" INPUT | grep -q "^RESTART"; then
+    sed -i '/^FREQCALC/a RESTART' INPUT; echo "restart FREQCALC in $DIR (FREQINFO.DAT found)"; fi
+  [ -f "$DIR/crystal.out" ] && mv "$DIR/crystal.out" "$DIR/crystal.out.$(date +%Y%m%d%H%M%S)"
+  LIMIT=$(( ( $(remaining_min) - CUT_MIN ) * 60 )); [ "$LIMIT" -gt 2592000 ] && LIMIT=2592000
+  [ "$LIMIT" -gt 0 ] || { echo "CUT $DIR (no time)"; touch "$DIR/.cut"; return; }
+  case "$LAYOUT" in
+    omp)    export OMP_NUM_THREADS=$NTHR
+            run_watched timeout --signal=TERM "$LIMIT" $TS crystalOMP < INPUT > "$DIR/crystal.out" 2>&1; rc=$? ;;
+    mpi)    export OMP_NUM_THREADS=1
+            run_watched timeout --signal=TERM "$LIMIT" mpirun -np "$NCORE" Pcrystal > "$DIR/crystal.out" 2>&1; rc=$? ;;
+    hybrid) export OMP_NUM_THREADS=2
+            run_watched timeout --signal=TERM "$LIMIT" mpirun -np $(( NCORE / 2 )) --map-by slot:PE=2 -x OMP_NUM_THREADS PcrystalOMP > "$DIR/crystal.out" 2>&1; rc=$? ;;
+    *) echo "FAIL: LAYOUT=$LAYOUT"; return ;;
+  esac
+  for f in fort.9 fort.34 OPTINFO.DAT HESSOPT.DAT FREQINFO.DAT SCFOUT.LOG TENS_RAMAN.DAT TENS_IR.DAT; do [ -s $f ] && cp $f "$DIR/"; done
+  ls opta* optc* >/dev/null 2>&1 && { mkdir -p "$DIR/opt_steps"; cp opta* optc* "$DIR/opt_steps/" 2>/dev/null; }
+  grep -a -E "SCF ENDED|OPT END|ENERGY BAND GAP|TELAPSE" "$DIR/crystal.out" | tail -3
+  if [ -f "$DIR/STALLED" ]; then echo "FAIL $DIR: STALLED (watchdog)"; return; fi
+  if is_done "$DIR"; then echo "OK $DIR $(date)"; return; fi
+  [ $rc -eq 124 ] && { echo "CUT $DIR (walltime guard)"; touch "$DIR/.cut"; return; }   # resume in a new job
+  echo "FAIL $DIR (rc=$rc): $(grep -a -m2 'ERROR' "$DIR/crystal.out")"
+}
+
+# --- expand DIRS (space or colon separated) ------------------------------------------------------------------
+LIST=()
+for d in ${DIRS//:/ }; do
+  d=$(readlink -f "$d")
+  if [ -f "$d/INPUT" ] || [ "$PROPS" = 1 ]; then LIST+=("$d")
+  else for s in $(ls -d "$d"/*/ 2>/dev/null | sort); do [ -f "$s/INPUT" ] && LIST+=("${s%/}"); done; fi
+done
+echo "job=${PBS_JOBID:-local} node=$(hostname) layout=$LAYOUT ncore=$NCORE pack=$PACK nthr=$NTHR wall=${WALL_MIN}min dirs=${#LIST[@]} $(date)"
+
+PEND=()
+for d in "${LIST[@]}"; do if [ "$PROPS" = 1 ] || ! is_done "$d"; then PEND+=("$d"); else echo "skip $d (converged)"; fi; done
+
+while [ ${#PEND[@]} -gt 0 ]; do
+  (( $(remaining_min) < MARGIN_MIN )) && resubmit "${PEND[@]}"
+  CHUNK=("${PEND[@]:0:$PACK}"); PEND=("${PEND[@]:$PACK}")
+  i=0
+  for d in "${CHUNK[@]}"; do
+    cpus=""; [ "$PACK" -gt 1 ] && cpus="$(( i*NTHR ))-$(( (i+1)*NTHR - 1 ))"
+    ( run_dir "$d" "$cpus" ) &            # PACK dirs at the same time, disjoint cores
+    i=$((i+1))
+  done
+  wait
+  for d in "${CHUNK[@]}"; do [ "$PROPS" = 1 ] || is_done "$d" || { [ -f "$d/.cut" ] && LEFT+=("$d"); }; done   # only walltime cuts are resumed; FAIL/STALLED are not
+  if [ -n "${LEFT[*]:-}" ]; then resubmit "${LEFT[@]}" "${PEND[@]}"; fi   # CUT by walltime: continue elsewhere
+done
+rm -rf "$HOME/scratch/crystal23/${PBS_JOBID:-local$$}"
+echo "END $(date)"

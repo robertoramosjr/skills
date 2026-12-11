@@ -196,6 +196,10 @@ def opt_block(args):
          "TOLDEE", str(args.opt_toldee), "MAXCYCLE", str(args.opt_maxcycle)]
     if args.extpress is not None and args.mode == "fullopt":
         b += ["EXTPRESS", str(args.extpress)]
+    if args.numgrad:   # numerical gradients (manual 7.3.9, p.196): needed with SMEAR; cost 2*N SCFs per step
+        b += [{"atoms": "NUMGRATO", "cell": "NUMGRCEL", "all": "NUMGRALL"}[args.numgrad]]
+    if args.printforces:
+        b += ["PRINTFORCES"]
     if args.restart_opt:
         b += ["RESTART"]
     return b + ["ENDOPT"]
@@ -310,6 +314,9 @@ def main():
     p.add_argument("--opt-toldee", type=int, default=8, help="OPTGEOM energy threshold (>= SCF TOLDEE)")
     p.add_argument("--opt-maxcycle", type=int, default=800, help="optimization steps (user rule: 800)")
     p.add_argument("--extpress", type=float, help="fullopt: hydrostatic pressure in Ha/bohr^3 (default none = 0)")
+    p.add_argument("--numgrad", choices=["atoms", "cell", "all"],
+                   help="OPTGEOM numerical gradients: NUMGRATO/NUMGRCEL/NUMGRALL (SMEAR; 2*N SCFs per step, manual p.196)")
+    p.add_argument("--printforces", action="store_true", help="OPTGEOM: PRINTFORCES (atomic gradients in the output)")
     p.add_argument("--restart-opt", action="store_true", help="add RESTART to OPTGEOM (needs OPTINFO.DAT + fort.9)")
     p.add_argument("--guessp", action="store_true", help="read density matrix from fort.20 (job copies fort.9)")
     p.add_argument("--spin", action="store_true", help="spin-polarized (SPIN in DFT block)")
