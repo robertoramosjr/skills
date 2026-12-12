@@ -208,3 +208,7 @@ Conteúdo: [define](#define-e-input) · [Funcionais/TD-DFT](#funcionais-e-propri
 - **ZPE: `freeh` escala por 0,9914 por padrão** (imprime `zpe=` já escalado); somar frequências do `vibspectrum` dá o valor sem escala. Não misturar as duas na mesma tabela (Ni 1351,5 × 1340 kJ/mol, 2026-12-08).
 - **Raman UHF:** `egrad` com `$scfinstab polly` + `intense` funciona em dupleto (Cu(II), 67 átomos, 48 núcleos, ~1,4 h).
 - **`riper` aborta (`too long file name in localfile`) com `TURBOTMPDIR` longo** (2026-12-10, 8.0.1): usar caminho curto (`/tmp/<jobnum>/x`).
+
+## SH nativo (frog): continuar em diretório novo (2026-12-12, 8.0.1, bohr)
+- **Manter `$tsteps` no `mdmaster`.** Sem a linha, o `frog` imprime `!initialize coefficients`, ignora o `sh_coeffslog.1` herdado e volta ao estado puro (geometria e Etot ficam idênticas, então o erro não aparece nelas). Conferir: ciclo 2 do `sh_coeffs` do segmento novo não pode ser puro.
+- O `frog` roda sozinho em segundos numa cópia do diretório (com `control`, `gradient`, `egradmonlog.1`, `mdlog.1`, `mdmaster`): testar mudanças de reinício assim antes de gastar job. Verificado só no `frog` isolado; segmento completo: job `367336`.
