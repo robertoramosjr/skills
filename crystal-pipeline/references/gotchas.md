@@ -183,3 +183,5 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 - `WORK=…/$JOBID/$(basename "$DIR")`: pastas homônimas (`classeA/c_opt`, `classeB/c_opt`) partilham o scratch; a segunda acha o `OPTINFO.DAT` da primeira, entra com `RESTART` na geometria errada (`GROTA1 ALL G-VECTORS USED`) e ainda copia `OPTINFO/HESSOPT` para a própria pasta. Usar nome único por caminho e `rm -rf` antes.
 - `ATOMSPIN` aceita só +1, -1, 0 (`ERROR ATOSPI`): é sinal, não magnitude.
 - AFM que quebra a simetria (`ERROR ATOSPI SPIN SETTING NOT COMPATIBLE WITH SYMMETRY`, job 1343): `ATOMSPIN` não reduz a simetria (manual L5360–5365). No bloco de geometria, antes de `BASISSET`: `MODISYMM` / `N` / `átomo flag …` (flag 1 = spin up, 2 = down). Testado com `TESTPDIM` (12-12): 12→6 operações (AFM-A/B), 8→4 (stripe); sem ele o mesmo teste dá o erro.
+
+- **(2026-12-12) SCF colapsado passa nos testes de texto:** SPIN+BROYDEN (MXene V4C3, PBE-D3) deu `SCF ENDED - CONVERGENCE` + `TERMINATION` com E 162–317 Ha abaixo do NM (jobs 1343). Conferir E contra um caso de referência (>1 Ha = lixo); o `is_done` do `job_crystal.sh` pula esses diretórios.
