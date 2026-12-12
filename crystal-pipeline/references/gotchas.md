@@ -179,3 +179,6 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 - Salto no ciclo 2 de cada ponto (E −2043,7 → −240 Ha) com `GUESSP`/densidade do ponto anterior, FMIXING 30 + DIIS padrão: SP isolado no geometria do ponto 2 com a densidade do ponto 1 (`fort.79`, `GUESSP`) reproduz o salto (−241,9 contra −240,0 Ha) e serve de banco de teste. `THREDIIS 0.001` (DIIS adiado, mistura linear) divergiu para +23725 Ha; o padrão chegou a −2043,75 Ha em 60 ciclos.
 - A rampa SMEAR 0.01 (atômico) → 0.001 (`GUESSP`) → OPTGEOM com `GUESSP`, passo 0.1, converge hcp em 2×2 (20 pontos, 15–70 ciclos/ponto); no fcc há saltos grandes por ponto (14–88 ciclos, um ponto refeito).
 
+## Job multi-pasta e ATOMSPIN (2026-12-12, MXenes, jobs 1327/1342)
+- `WORK=…/$JOBID/$(basename "$DIR")`: pastas homônimas (`classeA/c_opt`, `classeB/c_opt`) partilham o scratch; a segunda acha o `OPTINFO.DAT` da primeira, entra com `RESTART` na geometria errada (`GROTA1 ALL G-VECTORS USED`) e ainda copia `OPTINFO/HESSOPT` para a própria pasta. Usar nome único por caminho e `rm -rf` antes.
+- `ATOMSPIN` aceita só +1, -1, 0 (`ERROR ATOSPI`): é sinal, não magnitude.
