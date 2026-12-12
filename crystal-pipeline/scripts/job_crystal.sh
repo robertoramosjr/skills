@@ -132,8 +132,10 @@ for d in "${ARGS[@]}"; do
 done
 echo "job=${SLURM_JOB_ID:-local} node=$(hostname) layout=$LAYOUT ncpu=$NCPU ntask=$NTASK cpuset=$(grep Cpus_allowed_list /proc/self/status | cut -f2) dirs=${#DIRS[@]} $(date)"
 
+NDIR=0
 for DIR in "${DIRS[@]}"; do
-  WORK=$HOME/scratch/crystal23/${SLURM_JOB_ID:-local$$}/$(basename "$DIR"); mkdir -p "$WORK"; chmod 700 "$WORK"
+  NDIR=$((NDIR+1))                    # unique scratch: same basenames must not share OPTINFO.DAT
+  WORK=$HOME/scratch/crystal23/${SLURM_JOB_ID:-local$$}/${NDIR}_$(basename "$DIR"); rm -rf "$WORK"; mkdir -p "$WORK"; chmod 700 "$WORK"
   cd "$WORK"; rm -f "$DIR/STALLED"
   export WATCHDOG_DIR="$DIR" WATCHDOG_LOG="$DIR/watchdog.log"
   if [ $PROPS = 1 ]; then
@@ -161,9 +163,9 @@ for DIR in "${DIRS[@]}"; do
   LIMIT=$(( ($(remaining_min) - CUT) * 60 )); (( LIMIT > 2592000 )) && LIMIT=2592000
   launcher crystal
   run_watched timeout --signal=TERM "$LIMIT" $CMD < INPUT > "$DIR/crystal.out" 2>&1; rc=$?
-  for f in fort.9 fort.34 OPTINFO.DAT HESSOPT.DAT SCFOUT.LOG; do [ -s $f ] && cp $f "$DIR/"; done
+  for f in fort.9 fort.34 OPTINFO.DAT HESSOPT.DAT SCFOUT.LOG; do [ -s $f ] && cp --remove-destination $f "$DIR/"; done
   save_restart $rc "$DIR"
-  ls opta* optc* >/dev/null 2>&1 && { mkdir -p "$DIR/opt_steps"; cp opta* optc* "$DIR/opt_steps/" 2>/dev/null; }
+  compgen -G 'opt[ac]*' >/dev/null && { mkdir -p "$DIR/opt_steps"; cp opta* optc* "$DIR/opt_steps/" 2>/dev/null; }
   grep -a -E "SCF ENDED|OPT END|ENERGY BAND GAP|TELAPSE" "$DIR/crystal.out" | tail -3
   if [ -f "$DIR/STALLED" ]; then echo "FAIL $DIR: STALLED (watchdog)"; continue; fi
   if is_done "$DIR"; then echo "OK $DIR $(date)"; continue; fi
