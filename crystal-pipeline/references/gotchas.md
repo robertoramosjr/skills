@@ -191,3 +191,8 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 ## Convergência de k por SP em sistema magnético (2026-12-14, liga TiZrNbFeMnAl)
 - `GUESSP` aceita densidade de cálculo com outra malha k ou geometria: exige mesma simetria, átomos, funções de base e camadas, na mesma ordem (manual L6244–6255; o programa não confere).
 - Em paisagem magnética plana, SPs partindo do chute atômico (`ATOMSPIN`) podem cair em estados diferentes a cada malha, e o ΔE deixa de medir só k. Semear todas com o `fort.9` convergido de uma delas (`GUESSP`, sem `ATOMSPIN`) e conferir os momentos antes de usar o ΔE.
+
+## Divergência na troca de geometria de referência (OPTGEOM, metal 2×2) — verificado 2026-12-14 (Bohr, Nb4C3/V4C3, PBE-D3)
+- Diagnóstico: após `***** NEW REFERENCE GEOMETRY *****`, a linha `NUMBER OF COUPLE SETS (NEW, OLD, FOUND)` com FOUND bem menor que NEW (12–22 % a menos) antecede SCF divergente (densidade anterior projetada na nova classificação). Não acontece só no FINALRUN.
+- **`OPT END - CONVERGED` pode ser falso:** `mix_oh3_32` teve 2 SCF `TOO MANY CYCLES` (E = +4561 e −1929 Ha) depois da reclassificação e ainda imprimiu `OPT END` com a energia antiga. Validar também o último SCF antes do `OPT END`.
+- Correção candidata, NÃO testada: `NOGUESS` no bloco OPTGEOM (manual §7.2.5, p.189).
