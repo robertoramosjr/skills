@@ -187,3 +187,7 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 
 - **(2026-12-12) SCF colapsado passa nos testes de texto:** SPIN+BROYDEN (MXene V4C3, PBE-D3) deu `SCF ENDED - CONVERGENCE` + `TERMINATION` com E 162–317 Ha abaixo do NM (jobs 1343). Conferir E contra um caso de referência (>1 Ha = lixo); o `is_done` do `job_crystal.sh` pula esses diretórios.
 - **(2026-12-12, movido da nota dos MXenes) COHP do CRYSTAL:** com todos os AOs do átomo dá Nb–C antiligante (semicore, base não ortogonal): restringir a camadas de valência (Nb d × p/s do vizinho). COOP total confere com PPAN. Dados: `nb4c3tx/dos-ligacao{,-dp}_*`, scripts `nb4c3tx/_analise/{make_props_bonding,make_props_dp,bonding_lib}.py`.
+
+## Convergência de k por SP em sistema magnético (2026-12-14, liga TiZrNbFeMnAl)
+- `GUESSP` aceita densidade de cálculo com outra malha k ou geometria: exige mesma simetria, átomos, funções de base e camadas, na mesma ordem (manual L6244–6255; o programa não confere).
+- Em paisagem magnética plana, SPs partindo do chute atômico (`ATOMSPIN`) podem cair em estados diferentes a cada malha, e o ΔE deixa de medir só k. Semear todas com o `fort.9` convergido de uma delas (`GUESSP`, sem `ATOMSPIN`) e conferir os momentos antes de usar o ΔE.
