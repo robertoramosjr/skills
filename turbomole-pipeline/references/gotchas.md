@@ -215,3 +215,8 @@ Conteúdo: [define](#define-e-input) · [Funcionais/TD-DFT](#funcionais-e-propri
 - **Arquivo `stop` também é lido pelo `egrad`** (2026-12-12, 8.0.1, SH nativo): um vigia que faz `touch stop` para encerrar o `jobex` após o salto pode pegar o `egrad` no Davidson (`job.last`: "Found stop file"; `jobex.out`: "egrad ended abnormally"). Não é falha física: aceitar quando o salto já está em `event.yaml` (1 em 10 trajetórias na bohr).
 - **Logs do SH/egrad têm números colados** (`0.72249153415609D-050.000…`): parsear com expoente de exatamente 2 dígitos (`D[+-]\d\d`); com `\d+` o valor sai errado sem erro (2026-12-14).
 - **Energia por passo no SH nativo:** `energy` col. 2 = SCF; col. 5 (fase S1) = excitação do estado ativo; Ecin vem das velocidades do `mdlog.1` (quadro = t, 24 coords, dt, 24 velocidades). Script: `scripts/azobenzeno/sh_bohr/analyze_sh_energy.py` (2026-12-14).
+
+## Banners e `$soes` no TM 8.0.1 (2026-12-14, harpia, luminol-onooh T0.4)
+- **`aoforce` 8.0.1 escreve "ended normally" no STDOUT** (`aoforce.out`), não no stderr como `ridft`/`escf`. Validação que procura só em `aoforce.err` dá FAIL falso (job `1358`). Grep nos dois: `grep -q "ended normally" aoforce.out aoforce.err`.
+- **`$soes` do teste de estabilidade é UMA linha: `$soes all 1`** (manual L6079). A forma em duas linhas (`$soes` / ` all 1`, usada em `setup_stability_test.sh`) faz o `escf` 8.0.1 morrer com "incomprehensible line in $soes / escf ended abnormally" (vale para `triplet` em RKS e `urpa` em UKS).
+- `xtb dock` (xtb 6.7.1 do `$TURBODIR`) com `--alpb water` deu SIGSEGV (forrtl 174) em luminol + ONOOH — causa ainda não diagnosticada.
