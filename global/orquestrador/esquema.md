@@ -1,0 +1,18 @@
+# Esquemas do orquestrador (fonte: registro.py)
+
+## `~/cofre/00_State/jobs.json` — `{"versao":1,"jobs":[Job]}`
+Job: `jobid` · `cluster` (harpia|access|picasso|coaraci|bohr) · `projeto` · `codigo` (vasp|turbomole|cp2k|crystal|lobster|multiwfn) · `etapa` (id no plano) · `dir` (no cluster) · `saida` (arquivo principal de saída) · `vigiar` (null|metodo_novo|material_novo) · `estado` (fila|rodando|fim|falha|cancelado|desconhecido) · `submetido`/`atualizado` (ISO).
+Opcionais: `o_que`, `ao_terminar` (texto da vista running_jobs).
+- Array: registrar o id base (`1427`); o estado agrega `1427_N`.
+- Escrever **só** via `orq` (submit/cancel) ou monitor; nunca editar à mão com job rodando.
+
+## Plano `~/cofre/02_Memory/<codigo>/_plano/<material>.json`
+`projeto` · `codigo` · `cluster` · `vigiar` · `etapa_atual` · `etapas: [Etapa]`.
+Etapa: `id` · `descricao` · `dir` · `criterio_ok: [{"arquivo": rel. ao dir, "contem"|"nao_contem": texto}]` · `proxima` (id|null) · `decisao_usuario` (bool: true para a cadeia e vai para `decisoes.md`) · `o_que_levanta` (para o relatório).
+- Validação de fim **por texto** (`remote_check.py criterio`), nunca por COMPLETED.
+
+## Eventos `~/.local/state/orquestrador/eventos.jsonl`
+`{"id": "<cluster>:<jobid>:<tipo>:<estado>", "ts", "tipo": fim|falha|saude|desconhecido|inacessivel, "cluster", "jobid", "projeto", "detalhe"}`. Consumir com `orq eventos --consumir ID...`.
+
+## Push (Task 7)
+(preencher após o spike)
