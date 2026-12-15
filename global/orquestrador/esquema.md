@@ -14,5 +14,7 @@ Etapa: `id` · `descricao` · `dir` · `criterio_ok: [{"arquivo": rel. ao dir, "
 ## Eventos `~/.local/state/orquestrador/eventos.jsonl`
 `{"id": "<cluster>:<jobid>:<tipo>:<estado>", "ts", "tipo": fim|falha|saude|desconhecido|inacessivel, "cluster", "jobid", "projeto", "detalhe"}`. Consumir com `orq eventos --consumir ID...`.
 
-## Push (Task 7)
-(preencher após o spike)
+## Push (Task 7, spike 2026-12-15 → caminho B)
+- `claude -p` não envia push: "Mobile push not sent (Remote Control inactive)".
+- `notificar.py enviar "txt" [--urgente]` → `push.queue` (+ e-mail pela access se urgente ou orq-rc parado).
+- Sessão residente `orq-rc` (tmux + `claude --remote-control orquestrador`, systemd `Restart=always`, reinício semanal porque `/loop` expira em 30 d) roda `/loop 5m`: `notificar.py drenar` → PushNotification por linha. Também é o canal de conversa do usuário pelo app.
