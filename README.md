@@ -63,3 +63,10 @@ Atualizar: `git -C ~/skills pull`. Regra de sessão (também no `~/.claude/CLAUD
 - Corpo do `SKILL.md` curto (regras duras + fluxo + mapa); detalhe em `references/`, carregado só quando o passo exige.
 - Lições novas de erro real entram em `references/gotchas.md` (ou equivalente) da skill, com data.
 - Estado de projeto (status, jobs, decisões em andamento) **não** entra aqui: fica no cofre (`~/cofre/02_Memory/<codigo>/<material>.md`). A skill guarda método e armadilhas; o cofre guarda "onde estamos".
+
+Orquestrador de jobs (monitor 20 min, rondas 8/13/18 h, relatório 10 h; hub duplo: PC seg–sex 08:30–17:00, access fora; detalhes em `global/orquestrador/esquema.md`). Só no PC e na access:
+```bash
+# token (nunca colar no chat) + HC_PING_URL em ~/.config/orquestrador/env (modo 600)
+bash ~/skills/global/orquestrador/instalar.sh     # PC: timers systemd + orq-rc.service; access: crontab
+orq doctor                                         # saúde do próprio orquestrador
+```
