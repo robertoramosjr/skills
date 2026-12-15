@@ -93,6 +93,18 @@ class TestParado(Base):
         self.assertEqual(r["nivel"], "ruim")
         self.assertIn("PARADO", " ".join(r["motivos"]))
 
+    def test_escrita_em_subpasta_nao_e_parado(self):
+        # STRESS do VASP: malha k em subpastas (k05/, k10/...); raiz parada, subpasta ativa
+        self.escrever("saida.out", "x\n")
+        mt = os.path.getmtime(os.path.join(self.d, "saida.out"))
+        os.makedirs(os.path.join(self.d, "k10"))
+        sub = os.path.join(self.d, "k10", "OSZICAR")
+        with open(sub, "w") as fh:
+            fh.write("x\n")
+        os.utime(sub, (mt + 100, mt + 100))
+        r = saude("vasp", self.d, "saida.out", idle=60, agora=mt + 120)
+        self.assertNotIn("PARADO", " ".join(r["motivos"]))
+
     def test_recente_nao_parado(self):
         self.escrever("saida.out", "x\n")
         self.assertEqual(saude("vasp", self.d, "saida.out", idle=60, agora=time.time())["nivel"],

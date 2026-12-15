@@ -44,14 +44,24 @@ def _tail(path, n=2000000):
         return ""
 
 
-def _mais_recente(d):
-    t = 0.0
-    for e in os.scandir(d):
+def _mais_recente(d, prof=3, teto=20000):
+    """mtime mais recente em d e subpastas (até `prof` níveis; STRESS do VASP escreve em k*/)."""
+    t, vistos, pilha = 0.0, 0, [(d, 0)]
+    while pilha and vistos < teto:
+        atual, nivel = pilha.pop()
         try:
-            if e.is_file():
-                t = max(t, e.stat().st_mtime)
+            it = list(os.scandir(atual))
         except OSError:
-            pass
+            continue
+        for e in it:
+            vistos += 1
+            try:
+                if e.is_file():
+                    t = max(t, e.stat().st_mtime)
+                elif e.is_dir(follow_symlinks=False) and nivel < prof:
+                    pilha.append((e.path, nivel + 1))
+            except OSError:
+                pass
     return t
 
 
