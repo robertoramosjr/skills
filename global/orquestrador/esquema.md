@@ -25,3 +25,10 @@ PC seg–sex 08:30–17:00, access fora; quem age: `orq lider` (concessão em `~
 ## Modelos por fase (decisão do usuário, 2026-12-15)
 - **Fase 1 — verificação, ronda, evento, relatório: Haiku.** Lê saídas, fecha `desconhecido`, registra, relata, avisa. Bloqueados: `orq submit|cancel|put|mover|novo` e edição em `~/skills`. O que exige ação vira `orq montar <projeto> <codigo> "tarefa" [--cancelar c:jobid]` → `00_State/orq_montagem.jsonl`.
 - **Fase 2 — montagem de inputs, correção, submit/cancel: Sonnet com advisor Opus** (`--settings '{"advisorModel":"opus"}'`; advisor antes de cada submit/cancel). Roda no mesmo `run_claude.sh`, logo após a fase 1, só se houver montagem pendente (sobras de rodada anterior incluídas).
+
+## Armadilhas (verificadas no go-live, 2026-12-15)
+- `claude -p`: escopo de escrita é `Edit(//abs/**)` (cobre Write); `Write(...)` no allow não tem efeito. Com `--setting-sources project,local` a ferramenta Skill não vê `~/.claude/skills` → prompt manda ler `SKILL.md` com Read. Advisor no headless: `--settings '{"advisorModel":"opus"}'` funciona.
+- `sacct -s <estados>` junto com `-S` devolve vazio (harpia/picasso): filtrar estado no Python. `$(qstat | awk)` tem o rc do awk: separar a captura.
+- Sessão `orq-rc` não pode herdar `CLAUDE_CODE_OAUTH_TOKEN` (Remote Control exige login claude.ai). 1ª execução pede confiança na pasta (`~/cofre`) e, no PC, o diálogo do Chrome.
+- bohr sem chave GitHub: `~/skills` só atualiza por HTTPS (`orq.PULL_SKILLS`). access: `/usr/bin/python3` é 3.6 → `ORQ_PATH_EXTRA` com o 3.12 do grid.
+- `instalar.sh` sem crontab prévio + `set -e`: `grep -v` vazio abortava; bit +x tem de estar no git (senão o repo fica sujo e o headless não faz pull).
