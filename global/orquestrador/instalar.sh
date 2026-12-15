@@ -14,12 +14,12 @@ chmod +x "$D"/*.py "$D"/*.sh
 
 if [ "$HUB" = access ]; then
   marca="# orquestrador"
-  { crontab -l 2>/dev/null | grep -v "$marca"
+  { crontab -l 2>/dev/null | grep -v "$marca" || true   # sem crontab prévio: grep sai 1 e o set -e abortava
     echo "*/20 * * * * bash $D/cron.sh monitor >> \$HOME/.local/state/orquestrador/cron.log 2>&1 $marca"
     echo "0 8,13,18 * * * bash $D/cron.sh ronda >> \$HOME/.local/state/orquestrador/cron.log 2>&1 $marca"
     echo "0 10 * * * bash $D/cron.sh relatorio >> \$HOME/.local/state/orquestrador/cron.log 2>&1 $marca"
   } | crontab -
-  crontab -l | grep "$marca"
+  crontab -l | grep "$marca" || { echo "ERRO: crontab não gravou"; exit 1; }
 else
   U="$HOME/.config/systemd/user"; mkdir -p "$U"
   for f in "$D"/systemd/*; do ln -sfn "$f" "$U/$(basename "$f")"; done
