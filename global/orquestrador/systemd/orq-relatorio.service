@@ -6,4 +6,4 @@ After=network-online.target
 Type=oneshot
 Environment=ORQ_HUB=pc
 ExecStart=/bin/bash %h/skills/global/orquestrador/cron.sh relatorio
-TimeoutStartSec=80min
+TimeoutStartSec=100min

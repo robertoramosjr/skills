@@ -21,3 +21,7 @@ PC seg–sex 08:30–17:00, access fora; quem age: `orq lider` (concessão em `~
 - `claude -p` não envia push: "Mobile push not sent (Remote Control inactive)".
 - `notificar.py enviar "txt" [--urgente]` → `push.queue` (+ e-mail pela access se urgente ou orq-rc parado).
 - Sessão residente `orq-rc` (`tmux -L orq` + `claude --remote-control orquestrador-<hub>`; no PC unidade `orq-rc.service` Type=forking `Restart=on-failure`, reinício semanal porque `/loop` expira em 30 d) roda `/loop 5m`: `notificar.py drenar` → PushNotification por linha. Também é o canal de conversa do usuário pelo app.
+
+## Modelos por fase (decisão do usuário, 2026-12-15)
+- **Fase 1 — verificação, ronda, evento, relatório: Haiku.** Lê saídas, fecha `desconhecido`, registra, relata, avisa. Bloqueados: `orq submit|cancel|put|mover|novo` e edição em `~/skills`. O que exige ação vira `orq montar <projeto> <codigo> "tarefa" [--cancelar c:jobid]` → `00_State/orq_montagem.jsonl`.
+- **Fase 2 — montagem de inputs, correção, submit/cancel: Sonnet com advisor Opus** (`--settings '{"advisorModel":"opus"}'`; advisor antes de cada submit/cancel). Roda no mesmo `run_claude.sh`, logo após a fase 1, só se houver montagem pendente (sobras de rodada anterior incluídas).

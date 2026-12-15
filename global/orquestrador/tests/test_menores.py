@@ -251,3 +251,26 @@ class TestPullSkillsDiario(tm.Base):
         self.tick(tm.T + 25 * 3600, r)
         n = sum("skills" in c and "pull" in c and "@harpia" in c for c in r.chamadas)
         self.assertEqual(n, 2)
+
+
+class TestMontar(to.Base):
+    def test_enfileira_lista_e_consome(self):
+        r = to.RunnerFake()
+        self.assertEqual(self.main(["montar", "bazrs3", "vasp", "refazer AIMD pristino",
+                                    "--cancelar", "picasso:4003113"], r), 0)
+        self.main(["montar", "--pendentes"], r)
+        t = json.loads(self.saida.strip().splitlines()[0])
+        self.assertEqual((t["projeto"], t["cancelar"]), ("bazrs3", "picasso:4003113"))
+        self.assertEqual(self.main(["montar", "--consumir", t["id"]], r), 0)
+        self.main(["montar", "--pendentes"], r)
+        self.assertEqual(self.saida.strip(), "")
+
+    def test_cancelar_mal_formado_recusado(self):
+        self.assertEqual(self.main(["montar", "x", "vasp", "t", "--cancelar", "4003113"],
+                                   to.RunnerFake()), 2)
+
+    def test_sincronizar_leva_a_fila_de_montagem(self):
+        self.cfg["git"] = True
+        r = to.RunnerFake({"diff --cached --quiet": (1, "")})
+        self.main(["sincronizar", "m"], r)
+        self.assertTrue(r.chamou("00_State/orq_montagem.jsonl"))

@@ -13,6 +13,8 @@
   orq eventos [--pendentes] [--consumir ID ...]
   orq sincronizar "msg" [arquivo ...]  (commit+push do cofre: registro/planos/eventos + os arquivos
                                         nomeados, relativos ao cofre; única via de git p/ o headless)
+  orq montar <projeto> <codigo> "tarefa" [--cancelar c:jobid] | --pendentes | --consumir ID...
+                                      (verificação → montagem de inputs pelo Sonnet)
   orq fechar <cluster> <jobid> fim|falha|cancelado [--motivo T]  (fecha job `desconhecido`)
   orq status [--render]
   orq doctor
@@ -150,6 +152,7 @@ def sincronizar_cofre(cfg, msg, runner=subprocess.run, arquivos=None):
             # o usuário pode ter edição em andamento no horário de trabalho)
             alvo = ["-A", "--", "00_State/jobs.json", "00_State/orq_eventos.jsonl",
                     "00_State/running_jobs.md", "00_State/decisoes.md",
+                    "00_State/orq_montagem.jsonl",
                     "02_Memory/*/_plano", "04_Archive/orq"] + list(arquivos or [])
             for p in alvo[2:]:     # um por vez: pathspec inexistente faz o `git add` inteiro falhar
                 runner(g + ["add", "-A", "--", p], **kw)
@@ -579,6 +582,51 @@ def cmd_eventos(a, cfg, runner):
     return 0
 
 
+def montagem_path(cfg):
+    return os.path.join(cfg["cofre"], "00_State", "orq_montagem.jsonl")
+
+
+def cmd_montar(a, cfg, runner):
+    """Fila Haiku → Sonnet: verificação (Haiku) pede montagem de inputs/correção (Sonnet+advisor)."""
+    p = montagem_path(cfg)
+    try:
+        with trava(cfg, "lock.eventos"):
+            linhas = []
+            if os.path.exists(p):
+                with open(p) as fh:
+                    linhas = [l for l in fh if l.strip()]
+            if a.pendentes:
+                sys.stdout.writelines(linhas)
+                return 0
+            if a.consumir:
+                fora = set(a.consumir)
+                resto = [l for l in linhas if json.loads(l)["id"] not in fora]
+                msg = "orq montagem: %d consumida(s)" % (len(linhas) - len(resto))
+            else:
+                if not (a.projeto and a.codigo and a.tarefa):
+                    print("uso: orq montar <projeto> <codigo> \"tarefa\" [--cancelar cluster:jobid]")
+                    return 2
+                if a.codigo not in registro.CODIGOS or (a.cancelar and not re.match(
+                        r"^(%s):\d+(_\d+)?$" % "|".join(clusters.CLUSTERS), a.cancelar)):
+                    print("RECUSADO: codigo inválido ou --cancelar fora do formato cluster:jobid")
+                    return 2
+                t = {"id": "%s-%d" % (time.strftime("%Y%m%d%H%M%S"), len(linhas)), "ts": _agora(),
+                     "projeto": a.projeto, "codigo": a.codigo, "tarefa": a.tarefa[:1500],
+                     "cancelar": a.cancelar or ""}
+                resto = linhas + [json.dumps(t, ensure_ascii=False) + "\n"]
+                msg = "orq montagem: +%s/%s" % (a.projeto, a.codigo)
+                print(t["id"])
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p + ".tmp", "w") as fh:
+                fh.writelines(resto)
+            os.replace(p + ".tmp", p)
+    except Ocupado:
+        print("ERRO: fila ocupada; tente de novo")
+        return 1
+    sincronizar_cofre(cfg, msg, runner)
+    return 0
+
+
 def cmd_sincronizar(a, cfg, runner):
     raiz = os.path.realpath(cfg["cofre"])
     arqs = []
@@ -721,6 +769,13 @@ def parser():
     s = sub.add_parser("sincronizar")
     s.add_argument("mensagem")
     s.add_argument("arquivos", nargs="*")
+    s = sub.add_parser("montar")
+    s.add_argument("projeto", nargs="?")
+    s.add_argument("codigo", nargs="?")
+    s.add_argument("tarefa", nargs="?")
+    s.add_argument("--cancelar")
+    s.add_argument("--pendentes", action="store_true")
+    s.add_argument("--consumir", nargs="+")
     s = sub.add_parser("fechar")
     s.add_argument("cluster", choices=sorted(clusters.CLUSTERS))
     s.add_argument("jobid")
@@ -734,7 +789,7 @@ def parser():
 
 CMDS = {"submit": cmd_submit, "cancel": cmd_cancel, "ler": cmd_ler, "put": cmd_put,
         "sh": cmd_sh, "criterio": cmd_criterio, "mover": cmd_mover, "novo": cmd_novo, "lider": cmd_lider, "eventos": cmd_eventos,
-        "sincronizar": cmd_sincronizar, "fechar": cmd_fechar,
+        "sincronizar": cmd_sincronizar, "fechar": cmd_fechar, "montar": cmd_montar,
         "status": cmd_status, "doctor": cmd_doctor}
 
 

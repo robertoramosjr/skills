@@ -5,5 +5,5 @@
    - job do usuário fora do registro → liste no resumo (nunca cancele);
    - job do registro que virou `cancelado` sem linha em `~/cofre/04_Archive/orq/acoes-AAAA-MM.log` → liste no resumo.
 3. Eventos pendentes → mesmo fluxo do modo evento (`prompts/evento.md`, a seguir).
-4. Pendências `(ia)` de projetos cujo job terminou (`python3 ~/cofre/tools/cofre.py pending <projeto>`) → faça as que couberem.
+4. Pendências `(ia)` de projetos cujo job terminou (`python3 ~/cofre/tools/cofre.py pending <projeto>`) → registre/verifique as que couberem; as que exigem montar ou submeter → `orq montar`.
 5. Avise (não urgente) só se algo mudou: "ronda <hh>h: N fechados, M submetidos, K decisões suas".
