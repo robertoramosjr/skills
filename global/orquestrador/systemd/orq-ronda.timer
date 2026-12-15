@@ -1,0 +1,8 @@
+[Unit]
+Description=orquestrador: rondas 8h/13h/18h
+
+[Timer]
+OnCalendar=*-*-* 08,13,18:00:00
+
+[Install]
+WantedBy=timers.target

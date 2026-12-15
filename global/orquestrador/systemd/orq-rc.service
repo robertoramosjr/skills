@@ -1,0 +1,14 @@
+[Unit]
+Description=orquestrador: sessão residente com Remote Control (push no app)
+After=network-online.target
+
+[Service]
+Type=forking
+Environment=ORQ_HUB=pc
+ExecStart=/bin/bash %h/skills/global/orquestrador/cron.sh rc-direto
+ExecStop=/usr/bin/tmux -L orq kill-session -t orq-rc
+Restart=on-failure
+RestartSec=5min
+
+[Install]
+WantedBy=default.target

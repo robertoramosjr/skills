@@ -1,0 +1,8 @@
+[Unit]
+Description=orquestrador: relatório 10h
+
+[Timer]
+OnCalendar=*-*-* 10:00:00
+
+[Install]
+WantedBy=timers.target
