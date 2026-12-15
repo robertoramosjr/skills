@@ -1,0 +1,225 @@
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(AQUI))
+
+import orq  # noqa: E402
+import registro  # noqa: E402
+
+J = {"jobid": "4242", "cluster": "bohr", "projeto": "azo", "codigo": "cp2k", "etapa": "opt",
+     "dir": "~/work_cp2k/azo/opt_dzvp_pbe", "saida": "x.out", "vigiar": "material_novo",
+     "estado": "rodando", "submetido": "2026-12-15T09:00:00",
+     "atualizado": "2026-12-15T09:00:00"}
+
+SCONTROL_OK = "JobId=4242 NumCPUs=48 MailUser=robeerto.aguiar.ramos@gmail.com " \
+              "MailType=INVALID_DEPEND,BEGIN,END,FAIL,REQUEUE,STAGE_OUT\n"
+
+
+class RunnerFake:
+    """Resposta = primeira chave contida no argv unido; valor (rc, saida)."""
+
+    def __init__(self, respostas=None):
+        self.respostas = respostas or {}
+        self.chamadas = []
+
+    def __call__(self, argv, **kw):
+        txt = " ".join(argv)
+        self.chamadas.append(txt)
+        for chave, (rc, saida) in self.respostas.items():
+            if chave in txt:
+                return subprocess.CompletedProcess(argv, rc, saida, "")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    def chamou(self, trecho):
+        return any(trecho in c for c in self.chamadas)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.cfg = {"jobs": os.path.join(self.tmp, "jobs.json"), "cofre": self.tmp,
+                    "estado": os.path.join(self.tmp, "state"), "dry": False}
+        os.makedirs(self.cfg["estado"])
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def main(self, argv, runner):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = orq.main(argv, runner=runner, cfg=self.cfg)
+        self.saida = buf.getvalue()
+        return rc
+
+
+class TestCancel(Base):
+    def test_cancel_fora_do_registro_recusa(self):
+        R = RunnerFake()
+        self.assertEqual(self.main(["cancel", "coaraci", "999", "--motivo", "x"], R), 2)
+        self.assertFalse(R.chamou("scancel") or R.chamou("qdel"))
+
+    def test_cancel_outro_cluster_recusa(self):
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        R = RunnerFake()
+        self.assertEqual(self.main(["cancel", "coaraci", "4242", "--motivo", "x"], R), 2)
+        self.assertFalse(R.chamou("scancel"))
+
+    def test_cancel_vigiar_null_recusa(self):
+        registro.salvar_jobs([dict(J, vigiar=None)], self.cfg["jobs"])
+        R = RunnerFake()
+        self.assertEqual(self.main(["cancel", "bohr", "4242", "--motivo", "x"], R), 2)
+        self.assertFalse(R.chamou("qdel"))
+
+    def test_cancel_ok_marca_e_loga(self):
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        R = RunnerFake()
+        self.assertEqual(self.main(["cancel", "bohr", "4242", "--motivo", "SCF divergindo"], R), 0)
+        self.assertTrue(R.chamou("qdel 4242"))
+        self.assertEqual(registro.carregar_jobs(self.cfg["jobs"])[0]["estado"], "cancelado")
+        with open(os.path.join(self.cfg["estado"], "acoes.log")) as fh:
+            self.assertIn("SCF divergindo", fh.read())
+
+
+class TestSubmit(Base):
+    ARGS = ["submit", "coaraci", "~/work_vasp/nacoo2/paw_pbe_2xENMAX_stress", "job.sh",
+            "--projeto", "nacoo2", "--codigo", "vasp", "--etapa", "stress-k",
+            "--vigiar", "material_novo"]
+
+    def test_submit_gate_reprova_nao_submete(self):
+        R = RunnerFake({"gate.py": (1, "MAIL: END,FAIL\n")})
+        self.assertEqual(self.main(self.ARGS, R), 2)
+        self.assertFalse(R.chamou("sbatch"))
+        self.assertEqual(registro.carregar_jobs(self.cfg["jobs"]), [])
+        self.assertIn("MAIL", self.saida)
+
+    def test_submit_registra_jobid(self):
+        R = RunnerFake({"sbatch": (0, "Submitted batch job 4242\n"),
+                        "scontrol": (0, SCONTROL_OK)})
+        self.assertEqual(self.main(self.ARGS, R), 0)
+        j = registro.carregar_jobs(self.cfg["jobs"])[0]
+        self.assertEqual((j["jobid"], j["estado"], j["vigiar"]), ("4242", "fila", "material_novo"))
+        self.assertIn("4242", self.saida)
+
+    def test_submit_pos_check_numcpus(self):
+        R = RunnerFake({"sbatch": (0, "Submitted batch job 4242\n"),
+                        "scontrol": (0, SCONTROL_OK.replace("NumCPUs=48", "NumCPUs=16"))})
+        self.assertEqual(self.main(self.ARGS, R), 2)
+        self.assertTrue(R.chamou("scancel 4242"))
+        self.assertEqual(registro.carregar_jobs(self.cfg["jobs"]), [])
+
+    def test_submit_pbs_jobid_e_mail(self):
+        args = ["submit", "bohr", "~/work_cp2k/azo/opt_dzvp_pbe", "job.sh", "--projeto", "azo",
+                "--codigo", "cp2k", "--etapa", "opt"]
+        R = RunnerFake({"qsub": (0, "367600.bohr\n"),
+                        "qstat -f": (0, "    Mail_Points = abe\n    Mail_Users = "
+                                        "robeerto.aguiar.ramos@gmail.com\n")})
+        self.assertEqual(self.main(args, R), 0)
+        self.assertEqual(registro.carregar_jobs(self.cfg["jobs"])[0]["jobid"], "367600")
+
+    def test_submit_dry_nao_executa(self):
+        self.cfg["dry"] = True
+        R = RunnerFake()
+        self.assertEqual(self.main(self.ARGS, R), 0)
+        self.assertFalse(R.chamou("sbatch"))
+        self.assertIn("DRY", self.saida)
+
+    def test_submit_atualiza_etapa_do_plano(self):
+        orq.main(["novo", "vasp", "nacoo2", "coaraci", "--vigiar", "material_novo"],
+                 runner=RunnerFake(), cfg=self.cfg)
+        R = RunnerFake({"sbatch": (0, "Submitted batch job 4242\n"),
+                        "scontrol": (0, SCONTROL_OK)})
+        args = list(self.ARGS)
+        args[args.index("stress-k")] = "etot"
+        self.main(args, R)
+        self.assertEqual(registro.carregar_plano("vasp", "nacoo2", raiz=self.tmp)["etapa_atual"],
+                         "etot")
+
+
+class TestSh(Base):
+    def test_sh_recusa_scancel(self):
+        R = RunnerFake()
+        self.assertEqual(self.main(["sh", "coaraci", "scancel 123"], R), 2)
+        self.assertEqual(R.chamadas, [])
+
+    def test_sh_recusa_sbatch_qsub_qdel_rmr(self):
+        for cmd in ("cd x && sbatch job.sh", "qsub a", "qdel 1", "rm -rf ~/work_vasp"):
+            R = RunnerFake()
+            self.assertEqual(self.main(["sh", "bohr", cmd], R), 2, cmd)
+            self.assertEqual(R.chamadas, [])
+
+    def test_sh_recusa_mv_em_dir_rodando(self):
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        R = RunnerFake()
+        self.assertEqual(self.main(["sh", "bohr", "mv ~/work_cp2k/azo/opt_dzvp_pbe /tmp/x"], R), 2)
+
+    def test_sh_permite_leitura(self):
+        R = RunnerFake({"grep": (0, "linha\n")})
+        self.assertEqual(self.main(["sh", "bohr", "grep -c ENERGY x.out"], R), 0)
+        self.assertIn("linha", self.saida)
+
+    def test_put_so_em_work(self):
+        R = RunnerFake()
+        self.assertEqual(self.main(["put", "bohr", __file__, "~/.bashrc"], R), 2)
+        self.assertEqual(self.main(["put", "bohr", __file__, "~/work_cp2k/azo/x/INCAR"], R), 0)
+
+
+class TestMoverNovo(Base):
+    def test_mover_com_job_rodando_recusa(self):
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        R = RunnerFake()
+        self.assertEqual(self.main(["mover", "azo", "bohr", "coaraci", "--dir",
+                                    "work_cp2k/azo"], R), 2)
+        self.assertFalse(R.chamou("rsync"))
+
+    def test_mover_confere_contagem(self):
+        R = RunnerFake({"find": (0, "10 2048\n")})
+        self.assertEqual(self.main(["mover", "azo", "bohr", "coaraci", "--dir",
+                                    "work_cp2k/azo"], R), 0)
+        self.assertEqual(sum("rsync" in c for c in R.chamadas), 2)
+
+    def test_mover_contagem_divergente_falha(self):
+        class R2(RunnerFake):
+            n = 0
+
+            def __call__(self, argv, **kw):
+                if "find" in " ".join(argv):
+                    R2.n += 1
+                    return subprocess.CompletedProcess(argv, 0, "%d 2048\n" % (10 + R2.n), "")
+                return RunnerFake.__call__(self, argv, **kw)
+        self.assertEqual(self.main(["mover", "azo", "bohr", "coaraci", "--dir",
+                                    "work_cp2k/azo"], R2()), 1)
+
+    def test_novo_gera_plano_valido(self):
+        self.assertEqual(self.main(["novo", "vasp", "x", "coaraci", "--vigiar", "metodo_novo"],
+                                   RunnerFake()), 0)
+        p = registro.carregar_plano("vasp", "x", raiz=self.tmp)
+        self.assertEqual(registro.validar_plano(p), [])
+        self.assertTrue(any(e["decisao_usuario"] for e in p["etapas"]))
+
+    def test_novo_nao_sobrescreve(self):
+        self.main(["novo", "vasp", "x", "coaraci"], RunnerFake())
+        self.assertEqual(self.main(["novo", "vasp", "x", "coaraci"], RunnerFake()), 2)
+
+
+class TestEventos(Base):
+    def test_pendentes_e_consumir(self):
+        ev = os.path.join(self.cfg["estado"], "eventos.jsonl")
+        with open(ev, "w") as fh:
+            for i in ("a", "b"):
+                fh.write(json.dumps({"id": i, "tipo": "fim"}) + "\n")
+        self.main(["eventos", "--consumir", "a"], RunnerFake())
+        self.main(["eventos", "--pendentes"], RunnerFake())
+        ids = [json.loads(l)["id"] for l in self.saida.splitlines() if l.strip()]
+        self.assertEqual(ids, ["b"])
+
+
+if __name__ == "__main__":
+    unittest.main()
