@@ -156,8 +156,8 @@ def _workdirs_ativos(cluster, runner):
     """{workdir: jobid} dos jobs ATUALMENTE ativos do usuário. Consulta falha → SchedIndisponivel
     (o submit então recusa: sem saber, não submete)."""
     if clusters.CLUSTERS[cluster]["sched"] == "pbs":
-        rc, txt = _rodar(cluster, "ids=$(qstat -u %s | awk '/^[0-9]/{print $1}') || exit 3; "
-                         "[ -z \"$ids\" ] || qstat -f $ids # PBS_O_WORKDIR"
+        rc, txt = _rodar(cluster, "lst=$(qstat -u %s) || exit 3; ids=$(printf '%%s\\n' \"$lst\" | "
+                         "awk '/^[0-9]/{print $1}'); [ -z \"$ids\" ] || qstat -f $ids # PBS_O_WORKDIR"
                          % clusters.CLUSTERS[cluster]["user"], runner)
         if rc != 0 and "Unknown Job" not in txt:
             raise clusters.SchedIndisponivel("%s: qstat rc=%d" % (cluster, rc))
@@ -171,7 +171,8 @@ def _workdirs_ativos(cluster, runner):
             if m and atual:
                 d[m.group(1).rstrip("/")] = atual
         return d
-    rc, txt = _rodar(cluster, "sacct -n -P -X -u $USER -s PD,R,RQ,S -S now-30days "
+    # sem -s: junto com -S, o filtro de estado devolve vazio (harpia/picasso, 2026-12-15); filtra aqui
+    rc, txt = _rodar(cluster, "sacct -n -P -X -u $USER -S now-30days "
                      "-o JobID,State,WorkDir", runner)
     if rc != 0:
         raise clusters.SchedIndisponivel("%s: sacct rc=%d" % (cluster, rc))

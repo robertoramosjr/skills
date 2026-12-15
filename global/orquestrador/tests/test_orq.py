@@ -329,3 +329,24 @@ class TestEventos(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestWorkdirPbsShellReal(unittest.TestCase):
+    """O comando PBS gerado, rodado num bash de verdade com qstat falso que falha."""
+
+    def test_qstat_falho_no_shell_real_vira_rc_nao_zero(self):
+        import subprocess, tempfile
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, "qstat"), "w") as fh:
+            fh.write("#!/bin/sh\necho 'qstat: cannot connect to server' >&2\nexit 1\n")
+        os.chmod(os.path.join(d, "qstat"), 0o755)
+        visto = {}
+
+        def runner(argv, **kw):
+            visto["cmd"] = argv[-1]
+            r = subprocess.run(["bash", "-c", argv[-1]], capture_output=True, text=True,
+                               env=dict(os.environ, PATH=d + ":" + os.environ["PATH"]))
+            return subprocess.CompletedProcess(argv, r.returncode, r.stdout + r.stderr, "")
+
+        with self.assertRaises(orq.clusters.SchedIndisponivel):
+            orq._workdirs_ativos("bohr", runner)

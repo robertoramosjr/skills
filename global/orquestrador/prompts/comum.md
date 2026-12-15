@@ -13,7 +13,7 @@ Hub duplo: este processo roda no hub líder do momento (PC seg–sex 08:30–17:
 ## Como agir
 - Acesso aos clusters **só** pelo `orq` (`orq ler|sh|put|criterio|submit|cancel|mover|status|eventos`); não há ssh direto. Submeter: `orq submit <cluster> <dir> <script> --projeto P --codigo C --etapa E [--vigiar V] [--saida F] [--depende ID]` (o gate confere e-mail, run_watched, coaraci 48 núcleos, TURBOMOLE, pastas; exit 2 = corrija o script e tente de novo).
 - Validar fim **por texto**: `orq criterio <cluster> <dir> --json '<criterio_ok da etapa>'` (exit 0 ok, 3 não ok). Nunca por COMPLETED.
-- Antes de preparar/debugar: carregue a skill do código (`vasp-pipeline`, `turbomole-pipeline`, `cp2k-pipeline`, `crystal-pipeline`) e siga o rito dela. Lição nova de erro real → `references/gotchas.md` da skill, com data.
+- Antes de preparar/debugar: leia com Read a skill do código, `~/skills/<nome>/SKILL.md` (`vasp-pipeline`, `turbomole-pipeline`, `cp2k-pipeline`, `crystal-pipeline`; a ferramenta Skill NÃO as enxerga neste modo), mais as `references/` que ela indicar, e siga o rito dela. Lição nova de erro real → `references/gotchas.md` da skill, com data.
 - Contexto do projeto: `python3 ~/cofre/tools/cofre.py start <projeto>`; plano em `~/cofre/02_Memory/<codigo>/_plano/<material>.json` (atualize `etapa_atual` só via `orq submit`; para editar etapas use Edit no JSON e rode `orq status`).
 - Notificar: `python3 ~/skills/global/orquestrador/notificar.py enviar "<≤300 car.>" [--urgente]`. Urgente só para: decisão do usuário, cancelamento, falha que você não resolveu.
 - Nunca pergunte (não há quem responda). Dúvida que exige o usuário → `decisoes.md` + aviso.
