@@ -15,6 +15,7 @@ export ORQ_PATH_EXTRA=${ORQ_PATH_EXTRA:-}
 export PATH=$D/bin:${ORQ_PATH_EXTRA:+$ORQ_PATH_EXTRA:}$HOME/.local/bin:$HOME/miniforge3/bin:/usr/local/bin:/usr/bin:/bin
 
 rc_sessao() {   # sessão residente com Remote Control: drena push.queue → push no app
+  # (sem CLAUDE_CODE_OAUTH_TOKEN: Remote Control exige o login claude.ai, não o setup-token)
   if [ "$HUB" = pc ] && [ "${2:-}" != direto ]; then   # PC: unidade própria (tmux fora do cgroup do monitor)
     if [ "${1:-}" = reiniciar ]; then systemctl --user restart orq-rc.service
     else systemctl --user is-active -q orq-rc.service || systemctl --user start orq-rc.service; fi
@@ -25,7 +26,7 @@ rc_sessao() {   # sessão residente com Remote Control: drena push.queue → pus
   local p="A cada execução: rode \`python3 $D/notificar.py drenar\`. Para CADA linha impressa, envie PushNotification com o texto da linha (sem mudar); se o push NÃO for enviado, rode \`python3 $D/notificar.py enfileirar \"<linha>\"\` para tentar na próxima. Sem linhas: não faça nada. Fora disso, só converse se o usuário escrever pelo app."
   local cl; cl=$(command -v claude) || { echo "claude fora do PATH" >&2; return 1; }
   (cd "$HOME/cofre" && tmux -L orq new-session -d -s orq-rc -x 200 -y 50 \
-    "$cl --remote-control orquestrador-$HUB --model haiku --allowedTools 'Bash(python3 $D/notificar.py drenar),Bash(python3 $D/notificar.py enfileirar *),PushNotification' -- '/loop 5m $p'")
+    "env -u CLAUDE_CODE_OAUTH_TOKEN $cl --remote-control orquestrador-$HUB --model haiku --allowedTools 'Bash(python3 $D/notificar.py drenar),Bash(python3 $D/notificar.py enfileirar *),PushNotification' -- '/loop 5m $p'")
 }
 
 case "${1:-}" in
