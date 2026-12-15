@@ -226,3 +226,15 @@ class TestDoctorSocketOrq(to.Base):
         r = to.RunnerFake()
         self.main(["doctor"], r)
         self.assertTrue(r.chamou("tmux -L orq has-session -t orq-rc"))
+
+
+class TestShMutacaoDeFila(to.Base):
+    def test_recusa_comandos_que_mexem_no_escalonador(self):
+        for c in ("scontrol release 4009171", "scontrol hold 1", "scontrol update JobId=1 X=y",
+                  "scontrol requeue 1", "qalter -l walltime=1 1", "qrls 1", "qhold 1",
+                  "qrerun 1", "srun -n1 hostname", "salloc -N1", "cd x && sbatch j.sh"):
+            self.assertEqual(self.main(["sh", "picasso", c], to.RunnerFake()), 2, c)
+
+    def test_scontrol_show_permitido(self):
+        self.assertEqual(self.main(["sh", "picasso", "scontrol show job 4009171"],
+                                   to.RunnerFake()), 0)

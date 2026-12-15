@@ -39,7 +39,8 @@ import registro  # noqa: E402
 
 EMAIL = "robeerto.aguiar.ramos@gmail.com"
 REMOTO = os.environ.get("ORQ_REMOTO", "~/skills/global/orquestrador")
-PROIBIDO_SH = re.compile(r"\b(scancel|qdel|sbatch|qsub)\b")
+PROIBIDO_SH = re.compile(r"\b(scancel|qdel|sbatch|qsub|qalter|qrls|qhold|qrerun|qmove|srun|salloc)\b|"
+                         r"\bscontrol\s+(?!show\b)\w+")   # escalonador só via orq submit/cancel
 DIR_OK = re.compile(r"^(~/|/)[A-Za-z0-9_./+-]+$")     # sem espaço/;/$/`: vai para o shell remoto
 SCRIPT_OK = re.compile(r"^[A-Za-z0-9_.+-]+$")
 JOBID_OK = re.compile(r"^\d+(_\d+)?$")
