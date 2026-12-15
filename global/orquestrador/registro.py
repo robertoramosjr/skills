@@ -85,6 +85,9 @@ def validar_plano(p):
     for e in etapas:
         if e.get("proxima") is not None and e.get("proxima") not in ids:
             erros.append("etapa %s: proxima %r inexistente" % (e.get("id"), e.get("proxima")))
+        if not e.get("criterio_ok") and not e.get("decisao_usuario"):
+            erros.append("etapa %s: sem criterio_ok e sem decisao_usuario (encadearia às cegas)"
+                         % e.get("id"))
         for c in e.get("criterio_ok", []):
             if "arquivo" not in c or not ({"contem", "nao_contem"} & set(c)):
                 erros.append("etapa %s: criterio_ok mal formado" % e.get("id"))
@@ -111,8 +114,22 @@ def render_running(jobs):
     return "".join(linhas)
 
 
+def _ids_da_celula(cel):
+    """`1355`, `1424` e faixas `3934787–790` (sufixo abreviado) → ids base."""
+    ids = []
+    for m in re.finditer(r"(\d{4,})(?:_\d+)?(?:\s*[–-]\s*(\d+))?", cel):
+        a, b = m.group(1), m.group(2)
+        if b:
+            fim = int(a[:len(a) - len(b)] + b) if len(b) < len(a) else int(b)
+            if 0 <= fim - int(a) <= 500:
+                ids.extend(str(i) for i in range(int(a), fim + 1))
+                continue
+        ids.append(a)
+    return ids
+
+
 def atualizar_running_md(jobs, path=None):
-    """Troca só o corpo da seção '## Rodando / na fila' (até o próximo '## ')."""
+    """Troca só a TABELA da seção '## Rodando / na fila'; texto fora da tabela fica."""
     path = path or RUNNING_MD
     with open(path) as fh:
         txt = fh.read()
@@ -121,18 +138,26 @@ def atualizar_running_md(jobs, path=None):
     ini = txt.index("\n", i) + 1
     fim = txt.find("\n## ", ini)
     fim = len(txt) if fim < 0 else fim + 1
+    secao = txt[ini:fim].splitlines(True)
+    tabela = [k for k, ln in enumerate(secao) if ln.lstrip().startswith("|")]
     # guarda: nunca apagar linha de job que o registro não conhece (registro incompleto/bootstrap)
     conhecidos = {j["jobid"].split("_")[0] for j in jobs}
     orfaos = []
-    for ln in txt[ini:fim].splitlines():
-        celulas = ln.split("|")
+    for k in tabela:
+        celulas = secao[k].split("|")
         if len(celulas) > 3 and not set(celulas[2].strip()) <= set("-: "):
-            m = re.search(r"`(\d+)", celulas[2])
-            if m and m.group(1) not in conhecidos:
-                orfaos.append(m.group(1))
+            orfaos += [x for x in _ids_da_celula(celulas[2]) if x not in conhecidos]
     if orfaos:
         raise ValueError("running_jobs.md tem jobs fora do registro (%s): registre-os "
                          "antes de renderizar" % ", ".join(orfaos))
-    novo = txt[:ini] + render_running(jobs) + "\n" + txt[fim:]
-    with open(path, "w") as fh:
-        fh.write(novo)
+    if tabela:
+        antes, depois = secao[:tabela[0]], secao[tabela[-1] + 1:]
+    else:
+        antes, depois = [], secao
+    corpo = "".join(antes) + render_running(jobs) + "".join(depois)
+    if not corpo.endswith("\n\n") and fim < len(txt):
+        corpo += "\n"
+    tmp = path + ".tmp"
+    with open(tmp, "w") as fh:
+        fh.write(txt[:ini] + corpo + txt[fim:])
+    os.replace(tmp, path)

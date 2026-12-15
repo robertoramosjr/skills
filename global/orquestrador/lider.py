@@ -29,9 +29,9 @@ def decidir(hub, agora, lease, outro_ocupado):
     if hub == "pc":
         if not janela_pc(agora):
             return False
-        if expirado or lease.get("hub") == "pc":
+        if not lease or lease.get("hub") == "pc":
             return True
-        return not outro_ocupado          # access com concessão válida mas parada → PC assume
+        return not outro_ocupado          # concessão da access (válida ou vencida): só se ela estiver parada
     return expirado or lease.get("hub") == "access"
 
 

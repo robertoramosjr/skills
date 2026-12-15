@@ -17,16 +17,16 @@ flock -w 1800 9 || { avisa "orq $modo: lock.claude ocupado há 30 min; rodada pu
 
 orq lider --minutos 50 >/dev/null || exit 0   # hub duplo: só o líder roda (concessão cobre 40 min de claude)
 
-if [ "$modo" = evento ] && [ -z "$(orq eventos --pendentes)" ]; then
-  exit 0   # outro run já consumiu os eventos
-fi
-
 # pull: nunca mexe em rebase/merge que não seja deste script
 if emcurso "$COFRE"; then avisa "orq $modo: rebase/merge em curso em $COFRE — resolver à mão"; exit 1; fi
 if ! out=$(git -C "$COFRE" pull --rebase --autostash -q 2>&1); then
   emcurso "$COFRE" && git -C "$COFRE" rebase --abort >/dev/null 2>&1   # só o que ESTE pull abriu
   avisa "orq $modo: conflito git em $COFRE — resolver à mão (${out:0:120})"
   exit 1
+fi
+# depois do pull: a fila de eventos é a do cofre atualizado (M11b)
+if [ "$modo" = evento ] && [ -z "$(orq eventos --pendentes)" ]; then
+  exit 0   # outro run/hub já consumiu os eventos
 fi
 S=$HOME/skills
 if [ "$(git -C "$S" rev-parse --abbrev-ref HEAD 2>/dev/null)" = main ] && ! emcurso "$S" \

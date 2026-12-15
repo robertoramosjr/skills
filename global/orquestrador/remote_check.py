@@ -73,6 +73,8 @@ def _energias(oszicar):
 def saude(codigo, d, saida=None, idle=2700, agora=None, cpu=None, cpu_min=None):
     motivos_ruim, motivos_susp, met = [], [], {}
     agora = time.time() if agora is None else agora
+    if not os.path.isdir(d):
+        return {"nivel": "erro", "motivos": ["DIR_INEXISTENTE: %s" % d], "metricas": {}}
     recente = _mais_recente(d)
     met["idle_s"] = int(agora - recente) if recente else None
     if recente and agora - recente > idle:
@@ -114,7 +116,26 @@ def saude(codigo, d, saida=None, idle=2700, agora=None, cpu=None, cpu_min=None):
     return {"nivel": nivel, "motivos": motivos_ruim + motivos_susp, "metricas": met}
 
 
-def criterio(d, lista):
+def _tem(path, s, bloco=1 << 20):
+    """s aparece em algum ponto do arquivo (lido inteiro, em blocos com sobreposição)."""
+    b = s.encode("utf-8")
+    resto = b""
+    try:
+        with open(path, "rb") as fh:
+            while True:
+                pedaco = fh.read(bloco)
+                if not pedaco:
+                    return False
+                if b in resto + pedaco:
+                    return True
+                resto = (resto + pedaco)[-(len(b) - 1):] if len(b) > 1 else b""
+    except (IOError, OSError):
+        return False
+
+
+def criterio(d, lista, bloco=1 << 20):
+    if not lista:
+        return {"ok": False, "faltando": ["sem criterio_ok: decidir com o usuário"]}
     faltando = []
     for c in lista:
         caminhos = sorted(glob.glob(os.path.join(d, c["arquivo"])))
@@ -122,11 +143,10 @@ def criterio(d, lista):
             faltando.append("%s ausente" % c["arquivo"])
             continue
         for p in caminhos:
-            txt = _tail(p, 50000000)
             nome = os.path.relpath(p, d)
-            if "contem" in c and c["contem"] not in txt:
+            if "contem" in c and not _tem(p, c["contem"], bloco):
                 faltando.append("%s sem %r" % (nome, c["contem"]))
-            if "nao_contem" in c and c["nao_contem"] in txt:
+            if "nao_contem" in c and _tem(p, c["nao_contem"], bloco):
                 faltando.append("%s contém %r" % (nome, c["nao_contem"]))
     return {"ok": not faltando, "faltando": faltando}
 
@@ -152,9 +172,12 @@ def soma_cpu_top(txt):
 def _cpu_nos(nos, usuario):
     total = 0.0
     for n in nos.split(","):
-        r = subprocess.run(["ssh", "-o", "BatchMode=yes", n, "top -b -n2 -d 3 -u %s" % usuario],
-                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                           universal_newlines=True, timeout=60)
+        try:
+            r = subprocess.run(["ssh", "-o", "BatchMode=yes", n, "top -b -n2 -d 3 -u %s" % usuario],
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               universal_newlines=True, timeout=60)
+        except (subprocess.TimeoutExpired, OSError):
+            return None                      # CPU não medida: sem acusar subuso
         total += soma_cpu_top(r.stdout)
     return total
 

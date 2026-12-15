@@ -11,7 +11,9 @@
   orq novo <codigo> <material> <cluster> [--vigiar V]
   orq lider [--minutos N]   (exit 0 = este hub age agora; hub duplo PC/access)
   orq eventos [--pendentes] [--consumir ID ...]
-  orq sincronizar "msg" [--tudo]   (commit+push do cofre com trava; única via de git p/ o headless)
+  orq sincronizar "msg" [arquivo ...]  (commit+push do cofre: registro/planos/eventos + os arquivos
+                                        nomeados, relativos ao cofre; única via de git p/ o headless)
+  orq fechar <cluster> <jobid> fim|falha|cancelado [--motivo T]  (fecha job `desconhecido`)
   orq status [--render]
   orq doctor
 Exit: 0 ok · 1 erro · 2 recusado por regra. ORQ_DRY=1: submit/cancel só imprimem.
@@ -118,7 +120,7 @@ def ler_acoes(cfg):
     return open(p).read() if os.path.exists(p) else ""
 
 
-def sincronizar_cofre(cfg, msg, runner=subprocess.run, tudo=False):
+def sincronizar_cofre(cfg, msg, runner=subprocess.run, arquivos=None):
     """Commit+push de registro, eventos, planos e ações (o outro hub assume sem estado velho).
     Serializado por lock.git; nunca mexe em rebase/merge do usuário; pull falho → não commita."""
     if not cfg.get("git"):
@@ -137,9 +139,13 @@ def sincronizar_cofre(cfg, msg, runner=subprocess.run, tudo=False):
                     runner(g + ["rebase", "--abort"], **kw)
                 print("AVISO: pull do cofre falhou; não commitei (%s)" % (r.stdout or "")[-120:])
                 return False
-            alvo = ["-A"] if tudo else ["-A", "--", "00_State/jobs.json",
-                                        "00_State/orq_eventos.jsonl", "02_Memory", "04_Archive/orq"]
-            runner(g + ["add"] + alvo, **kw)
+            # só caminhos do orquestrador + os que o chamador nomeou (nunca o cofre inteiro:
+            # o usuário pode ter edição em andamento no horário de trabalho)
+            alvo = ["-A", "--", "00_State/jobs.json", "00_State/orq_eventos.jsonl",
+                    "00_State/running_jobs.md", "00_State/decisoes.md",
+                    "02_Memory/*/_plano", "04_Archive/orq"] + list(arquivos or [])
+            for p in alvo[2:]:     # um por vez: pathspec inexistente faz o `git add` inteiro falhar
+                runner(g + ["add", "-A", "--", p], **kw)
             if runner(g + ["diff", "--cached", "--quiet"], **kw).returncode == 0:
                 return True
             runner(g + ["commit", "-q", "-m", msg], **kw)
@@ -339,10 +345,25 @@ def _dentro_de_work(dest):
     return bool(re.match(r"^(~/|/\S*/)?work_[a-z0-9]+/", dest)) and ".." not in dest
 
 
+SENSIVEL = re.compile(r"(^|/)(\.ssh|\.config|\.gnupg|\.git|\.claude|\.local/state)(/|$)|"
+                      r"(^|/)(env|\.env|.*\.pem|id_[a-z0-9_]+)$")
+
+
 def cmd_put(a, cfg, runner):
-    if not _dentro_de_work(a.destino):
+    if not _dentro_de_work(a.destino) or not DIR_OK.match(a.destino):
         print("RECUSADO: put só em ~/work_*/ (%s)" % a.destino)
         return 2
+    local = os.path.realpath(os.path.expanduser(a.local))
+    if SENSIVEL.search(local):
+        print("RECUSADO: arquivo local sensível (%s)" % a.local)
+        return 2
+    pasta = os.path.dirname(a.destino.rstrip("/"))
+    for j in registro.carregar_jobs(cfg["jobs"]):
+        if (j["cluster"] == a.cluster and j["estado"] in ("fila", "rodando")
+                and (pasta + "/").startswith(j["dir"].rstrip("/") + "/")):
+            print("RECUSADO: %s tem job ativo (%s); cancele antes de trocar arquivos"
+                  % (j["dir"], j["jobid"]))
+            return 2
     host = clusters.CLUSTERS[a.cluster]["ssh"]
     destino = a.destino.replace("~/", "", 1)
     r = runner(["scp", "-q"] + clusters._opts(a.cluster) + [a.local, "%s:%s" % (host, destino)],
@@ -447,6 +468,7 @@ def cmd_mover(a, cfg, runner):
         plano["cluster"] = a.para
         registro.salvar_plano(plano, raiz=cfg["cofre"])
     _log(cfg, "MOVER %s %s→%s %s (%s)" % (a.projeto, a.de, a.para, d, depois))
+    sincronizar_cofre(cfg, "orq mover %s %s→%s" % (a.projeto, a.de, a.para), runner)
     print("movido %s → %s (%s)" % (a.de, a.para, depois))
     return 0
 
@@ -492,6 +514,7 @@ def cmd_novo(a, cfg, runner):
     plano = {"projeto": a.material, "codigo": a.codigo, "cluster": a.cluster,
              "vigiar": a.vigiar, "etapa_atual": etapas[0]["id"], "etapas": etapas}
     registro.salvar_plano(plano, raiz=cfg["cofre"])
+    sincronizar_cofre(cfg, "orq novo %s/%s" % (a.codigo, a.material), runner)
     print("plano criado: 02_Memory/%s/_plano/%s.json" % (a.codigo, a.material))
     return 0
 
@@ -550,7 +573,38 @@ def cmd_eventos(a, cfg, runner):
 
 
 def cmd_sincronizar(a, cfg, runner):
-    return 0 if sincronizar_cofre(cfg, a.mensagem, runner, tudo=a.tudo) else 1
+    raiz = os.path.realpath(cfg["cofre"])
+    arqs = []
+    for x in a.arquivos:
+        p = os.path.realpath(os.path.join(raiz, x))
+        if not p.startswith(raiz + os.sep) or "/.git" in p:
+            print("RECUSADO: %s fora do cofre" % x)
+            return 2
+        arqs.append(os.path.relpath(p, raiz))
+    return 0 if sincronizar_cofre(cfg, a.mensagem, runner, arquivos=arqs) else 1
+
+
+def cmd_fechar(a, cfg, runner):
+    """Fecha job `desconhecido` (sumiu do escalonador) depois da checagem por texto."""
+    try:
+        with trava(cfg, "lock.eventos"):        # mesma trava da gravação do monitor
+            jobs = registro.carregar_jobs(cfg["jobs"])
+            alvo = [j for j in jobs if j["cluster"] == a.cluster and j["jobid"] == a.jobid]
+            if not alvo:
+                print("RECUSADO: %s:%s fora do registro" % (a.cluster, a.jobid))
+                return 2
+            if alvo[0]["estado"] != "desconhecido":
+                print("RECUSADO: %s:%s está %s (fechar só serve para desconhecido; "
+                      "ativo → orq cancel)" % (a.cluster, a.jobid, alvo[0]["estado"]))
+                return 2
+            alvo[0]["estado"], alvo[0]["atualizado"] = a.estado, _agora()
+            registro.salvar_jobs(jobs, cfg["jobs"])
+    except Ocupado:
+        print("ERRO: registro ocupado; tente de novo")
+        return 1
+    _log(cfg, "FECHAR %s:%s → %s (%s)" % (a.cluster, a.jobid, a.estado, a.motivo or "-"))
+    sincronizar_cofre(cfg, "orq fechar %s:%s %s" % (a.cluster, a.jobid, a.estado), runner)
+    return 0
 
 
 def cmd_status(a, cfg, runner):
@@ -655,7 +709,12 @@ def parser():
     s.add_argument("--consumir", nargs="+")
     s = sub.add_parser("sincronizar")
     s.add_argument("mensagem")
-    s.add_argument("--tudo", action="store_true")
+    s.add_argument("arquivos", nargs="*")
+    s = sub.add_parser("fechar")
+    s.add_argument("cluster", choices=sorted(clusters.CLUSTERS))
+    s.add_argument("jobid")
+    s.add_argument("estado", choices=["fim", "falha", "cancelado"])
+    s.add_argument("--motivo")
     s = sub.add_parser("status")
     s.add_argument("--render", action="store_true")
     sub.add_parser("doctor")
@@ -664,7 +723,7 @@ def parser():
 
 CMDS = {"submit": cmd_submit, "cancel": cmd_cancel, "ler": cmd_ler, "put": cmd_put,
         "sh": cmd_sh, "criterio": cmd_criterio, "mover": cmd_mover, "novo": cmd_novo, "lider": cmd_lider, "eventos": cmd_eventos,
-        "sincronizar": cmd_sincronizar,
+        "sincronizar": cmd_sincronizar, "fechar": cmd_fechar,
         "status": cmd_status, "doctor": cmd_doctor}
 
 

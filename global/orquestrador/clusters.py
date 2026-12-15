@@ -50,6 +50,9 @@ def ssh_cmd(cluster):
     return "ssh " + " ".join(partes)
 
 SLURM = {"PENDING": "fila", "REQUEUED": "fila", "CONFIGURING": "fila",
+         "REQUEUE_HOLD": "fila", "REQUEUE_FED": "fila", "RESV_DEL_HOLD": "fila",
+         "STOPPED": "rodando", "RESIZING": "rodando", "SIGNALING": "rodando",
+         "STAGE_OUT": "rodando", "PREEMPTED": "desconhecido",
          "RUNNING": "rodando", "COMPLETING": "rodando", "SUSPENDED": "rodando",
          "COMPLETED": "fim", "CANCELLED": "cancelado"}
 PBS = {"Q": "fila", "H": "fila", "W": "fila", "T": "fila",

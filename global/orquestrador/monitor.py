@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import clusters  # noqa: E402
@@ -105,6 +106,11 @@ def tick(agora, runner, disparar, cfg=None):
 
 def _tick(agora, runner, disparar, cfg):
     est = cfg["estado"]
+    t0, orcamento = time.monotonic(), cfg.get("orcamento_s", 300)   # cabe no TimeoutStartSec (10 min)
+
+    def estourou():
+        return time.monotonic() - t0 >= orcamento
+
     if cfg.get("git") and not orq._rebase_em_curso(cfg["cofre"]):   # estado do outro hub antes de ler
         g = ["git", "-C", cfg["cofre"]]
         try:
@@ -126,6 +132,9 @@ def _tick(agora, runner, disparar, cfg):
             por_cluster.setdefault(j["cluster"], []).append(j)
 
     for c, lista in sorted(por_cluster.items()):
+        if estourou():          # clusters travados: o resto fica para o próximo tick (sem perder o ping)
+            status[c] = "adiado"
+            continue
         try:
             est_novo = clusters.estados(c, [j["jobid"] for j in lista], runner=runner)
             status[c] = "ok"
@@ -160,7 +169,7 @@ def _tick(agora, runner, disparar, cfg):
             if upd:
                 mudancas[chave] = upd
             if (novo == "rodando" and j.get("vigiar")
-                    and j["codigo"] in CODIGOS_SAUDE):
+                    and j["codigo"] in CODIGOS_SAUDE and not estourou()):
                 jj = dict(j, **upd)
                 try:
                     s = _saude(jj, agora, runner)
@@ -168,7 +177,7 @@ def _tick(agora, runner, disparar, cfg):
                     continue
                 nivel = s.get("nivel")
                 novos_prev[chave] = nivel
-                if nivel == "ruim" or (nivel == "suspeito" and prev.get(chave) == "suspeito"):
+                if nivel == "ruim" or (nivel in ("suspeito", "erro") and prev.get(chave) == nivel):
                     eventos.append(_evento(agora, "saude", c, j["jobid"], j["projeto"],
                                            "; ".join(s.get("motivos", []))[:300],
                                            estado="%s:%d" % (nivel, int(agora // SEIS_H))))
