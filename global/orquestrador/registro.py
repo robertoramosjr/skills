@@ -102,15 +102,43 @@ CABECALHO = ("| Máq. | Job(s) | Projeto | O quê | Dir | Ao terminar |\n"
              "|---|---|---|---|---|---|\n")
 
 
+SIGLA = {"fila": "F", "rodando": "R", "desconhecido": "?"}
+
+
+def _curto(txt, n):
+    txt = " ".join(str(txt).split())
+    return txt if len(txt) <= n else txt[:n - 1] + "…"
+
+
+def _dir_curto(d):
+    partes = d.rstrip("/").split("/")
+    return d if len(partes) <= 3 else "…/" + "/".join(partes[-2:])
+
+
 def render_running(jobs):
-    linhas = [CABECALHO]
+    """Vista COMPACTA (teto 4 KB do cofre): agrupa por (cluster, projeto, ao_terminar);
+    detalhe completo fica em 00_State/jobs.json (`orq status`)."""
+    grupos, ordem = {}, []
     for j in jobs:
-        if j["estado"] not in ("fila", "rodando", "desconhecido"):
+        if j["estado"] not in SIGLA:
             continue
-        vig = " 👁" if j.get("vigiar") else ""
-        linhas.append("| %s | `%s` (%s%s) %s | %s | %s | `%s` | %s → [[%s]] |\n" % (
-            j["cluster"], j["jobid"], j["estado"], vig, j["submetido"][5:10], j["projeto"],
-            j.get("o_que") or j["etapa"], j["dir"], j.get("ao_terminar", ""), j["projeto"]))
+        k = (j["cluster"], j["projeto"], j.get("ao_terminar", ""))
+        if k not in grupos:
+            grupos[k] = []
+            ordem.append(k)
+        grupos[k].append(j)
+    linhas = [CABECALHO]
+    for k in ordem:
+        g = grupos[k]
+        ids = ", ".join("`%s`%s%s" % (j["jobid"], SIGLA[j["estado"]], "👁" if j.get("vigiar") else "")
+                        for j in g)
+        oq = _curto(g[0].get("o_que") or g[0]["etapa"], 38)
+        dirs = sorted({_dir_curto(j["dir"]) for j in g})
+        d = dirs[0] + (" (+%d)" % (len(dirs) - 1) if len(dirs) > 1 else "")
+        linhas.append("| %s | %s %s | %s | %s | `%s` | %s → [[%s]] |\n" % (
+            k[0], ids, min(j["submetido"] for j in g)[5:10], k[1], oq, d,
+            _curto(k[2], 40), k[1]))
+    linhas.append("<!-- F fila · R rodando · ? desconhecido · 👁 vigiado; detalhe: `orq status` -->\n")
     return "".join(linhas)
 
 
@@ -138,7 +166,7 @@ def atualizar_running_md(jobs, path=None):
     ini = txt.index("\n", i) + 1
     fim = txt.find("\n## ", ini)
     fim = len(txt) if fim < 0 else fim + 1
-    secao = txt[ini:fim].splitlines(True)
+    secao = [ln for ln in txt[ini:fim].splitlines(True) if not ln.startswith("<!-- F fila")]
     tabela = [k for k, ln in enumerate(secao) if ln.lstrip().startswith("|")]
     # guarda: nunca apagar linha de job que o registro não conhece (registro incompleto/bootstrap)
     conhecidos = {j["jobid"].split("_")[0] for j in jobs}

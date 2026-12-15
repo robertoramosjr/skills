@@ -184,3 +184,38 @@ class TestM10Lider(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestStatusGuardaSemTraceback(to.Base):
+    def test_status_render_com_orfao_rc1_e_mensagem(self):
+        os.makedirs(os.path.join(self.tmp, "00_State"))
+        p = os.path.join(self.tmp, "00_State", "running_jobs.md")
+        with open(p, "w") as fh:
+            fh.write("## Rodando / na fila\n| M | J |\n|---|---|\n| bohr | `999999` |\n")
+        registro.salvar_jobs([to.J], self.cfg["jobs"])
+        self.assertEqual(self.main(["status", "--render"], to.RunnerFake()), 1)
+        self.assertIn("999999", self.saida)
+
+
+class TestRenderCompacto(unittest.TestCase):
+    def test_vinte_jobs_cabem_no_teto_e_todos_os_ids_aparecem(self):
+        base = dict(to.J, cluster="picasso", projeto="bazrs3", codigo="vasp",
+                    o_que="AIMD Ca+V_S 1200 K, 1500 passos, muitos detalhes extras aqui",
+                    ao_terminar="`GEOMETRY OPTIMIZATION COMPLETED` nos quatro diretórios",
+                    dir="/mnt/fscratch/users/uv120_res/resh001242/mig/work_vasp/BaZrS3/"
+                        "paw_pbe_1.125xENMAX_Etot/DEFECT_MODELS/aimd_1200K_CaVS_v2")
+        jobs = [dict(base, jobid=str(4000000 + i), projeto="p%d" % (i % 6),
+                     cluster=("picasso", "bohr", "harpia")[i % 3]) for i in range(20)]
+        txt = registro.render_running(jobs)
+        self.assertLess(len(txt.encode("utf-8")), 3200)
+        for j in jobs:
+            self.assertIn(j["jobid"], txt)
+        self.assertIn("…/DEFECT_MODELS/aimd_1200K_CaVS_v2", txt)
+
+
+class TestLegendaNaoDuplica(to.Base):
+    def test_render_duas_vezes_uma_legenda(self):
+        p = _md(self.tmp, "")
+        registro.atualizar_running_md([to.J], p)
+        registro.atualizar_running_md([to.J], p)
+        self.assertEqual(open(p).read().count("<!-- F fila"), 1)

@@ -610,8 +610,12 @@ def cmd_fechar(a, cfg, runner):
 def cmd_status(a, cfg, runner):
     jobs = registro.carregar_jobs(cfg["jobs"])
     if a.render:
-        registro.atualizar_running_md(jobs, os.path.join(cfg["cofre"], "00_State",
-                                                         "running_jobs.md"))
+        try:
+            registro.atualizar_running_md(jobs, os.path.join(cfg["cofre"], "00_State",
+                                                             "running_jobs.md"))
+        except ValueError as e:
+            print("NÃO RENDERIZEI: %s" % e)
+            return 1
     for c in sorted({j["cluster"] for j in jobs}):
         print("== %s" % c)
         for j in jobs:
