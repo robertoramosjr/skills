@@ -1,6 +1,7 @@
 # Modo evento
 
 Processe `orq eventos --pendentes` (uma linha JSON por evento), em ordem:
+- **Job sem plano** (não há `~/cofre/02_Memory/<codigo>/_plano/<projeto>.json`, ex. jobs anteriores ao orquestrador): NÃO encadeie, NÃO resubmeta, NÃO cancele. Confira por texto o `ao_terminar` do job (`orq ler`/`orq criterio`), registre o resultado no `_log`/nota do projeto, feche se `desconhecido` e avise (não urgente). Próximo passo → `decisoes.md` (é do usuário).
 - **fim**: rode o `criterio` da etapa do plano.
   - ok e a próxima etapa NÃO tem `decisao_usuario` → prepare os inputs pela skill, `orq put`/`orq sh` para criar a pasta (padrão de nomes), `orq submit` (mesmo `--vigiar` do plano). Avise (não urgente): "<projeto>: <etapa> ok → <próxima> submetida (<jobid>)".
   - ok e a próxima tem `decisao_usuario` (ou não há próxima) → resuma os resultados no `_log`/nota, registre em `decisoes.md` e avise urgente.
