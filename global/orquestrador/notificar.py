@@ -8,6 +8,7 @@ access (sem credencial no PC).
 
   notificar.py enviar "texto" [--urgente]
   notificar.py drenar          (imprime e esvazia a fila; usado pela sessão orq-rc)
+  notificar.py enfileirar "t"  (só fila; a sessão orq-rc devolve push não enviado)
 """
 import argparse
 import os
@@ -29,9 +30,9 @@ def _curto(texto):
 
 
 def _rc_vivo(runner):
-    r = runner(["systemctl", "--user", "is-active", "orq-rc.service"],
-               capture_output=True, text=True)
-    return r.stdout.strip() == "active"
+    """Sessão residente com Remote Control (tmux 'orq-rc', igual no PC e na access)."""
+    r = runner(["tmux", "has-session", "-t", "orq-rc"], capture_output=True, text=True)
+    return r.returncode == 0
 
 
 def notificar(texto, urgente=False, runner=subprocess.run, fila=FILA):
@@ -58,6 +59,13 @@ def notificar(texto, urgente=False, runner=subprocess.run, fila=FILA):
     return "+".join(canais) if canais else "falhou"
 
 
+def enfileirar(texto, fila=FILA):
+    """Só a fila (sem e-mail): a sessão orq-rc devolve o push que não saiu."""
+    os.makedirs(os.path.dirname(fila), exist_ok=True)
+    with open(fila, "a") as fh:
+        fh.write(_curto(texto) + "\n")
+
+
 def _aspas(s):
     return "'" + s.replace("'", "'\\''") + "'"
 
@@ -79,10 +87,15 @@ def main(argv=None):
     e = sub.add_parser("enviar")
     e.add_argument("texto")
     e.add_argument("--urgente", action="store_true")
+    q = sub.add_parser("enfileirar")
+    q.add_argument("texto")
     sub.add_parser("drenar")
     a = ap.parse_args(argv)
     if a.cmd == "enviar":
         print(notificar(a.texto, a.urgente))
+        return 0
+    if a.cmd == "enfileirar":
+        enfileirar(a.texto)
         return 0
     if a.cmd == "drenar":
         return drenar()

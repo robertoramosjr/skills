@@ -174,8 +174,18 @@ def _tick(agora, runner, disparar, cfg):
     return novos
 
 
-def _disparar():
-    subprocess.run(["systemctl", "--user", "start", "--no-block", "orq-evento.service"])
+def _disparar(hub="pc", runner=subprocess.run, popen=subprocess.Popen):
+    """Roda o modo evento já. PC: unidade systemd; access (sem systemd de usuário): processo
+    destacado do cron (o run_claude.sh espera o lock.claude e checa a liderança)."""
+    if hub == "pc":
+        runner(["systemctl", "--user", "start", "--no-block", "orq-evento.service"])
+        return
+    rc = os.path.join(os.path.dirname(os.path.realpath(__file__)), "run_claude.sh")
+    est = cfg_padrao()["estado"]
+    os.makedirs(est, exist_ok=True)
+    log = open(os.path.join(est, "evento.out"), "a")
+    popen(["setsid", "nohup", "bash", rc, "evento"], stdout=log, stderr=log,
+          stdin=subprocess.DEVNULL, start_new_session=True)
 
 
 def main():
@@ -183,7 +193,8 @@ def main():
     if orq.main(["lider"]) != 0:   # hub duplo: só o líder monitora e faz ping
         print("não sou o hub ativo agora")
         return 0
-    novos = tick(time.time(), subprocess.run, _disparar)   # exceção → sem ping → dead-man avisa
+    hub = cfg_padrao()["hub"]
+    novos = tick(time.time(), subprocess.run, lambda: _disparar(hub))   # exceção → sem ping → dead-man avisa
     print("tick ok: %d evento(s)" % len(novos))
     url = os.environ.get("HC_PING_URL")
     if url:

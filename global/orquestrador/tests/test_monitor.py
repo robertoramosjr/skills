@@ -70,6 +70,21 @@ class Base(unittest.TestCase):
             yield
 
 
+class TestDisparar(unittest.TestCase):
+    def test_pc_usa_systemd(self):
+        chamadas = []
+        monitor._disparar("pc", runner=lambda argv, **kw: chamadas.append(argv))
+        self.assertEqual(chamadas[0][:4], ["systemctl", "--user", "start", "--no-block"])
+
+    def test_access_destaca_run_claude(self):
+        chamadas = []
+        monitor._disparar("access", popen=lambda argv, **kw: chamadas.append((argv, kw)))
+        argv, kw = chamadas[0]
+        self.assertEqual(argv[0], "setsid")
+        self.assertTrue(argv[-2].endswith("run_claude.sh") and argv[-1] == "evento")
+        self.assertTrue(kw.get("start_new_session"))
+
+
 class TestTick(Base):
     def test_inacessivel_nao_vira_fim(self):
         registro.salvar_jobs([J], self.cfg["jobs"])

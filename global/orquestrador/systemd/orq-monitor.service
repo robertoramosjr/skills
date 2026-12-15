@@ -1,0 +1,9 @@
+[Unit]
+Description=orquestrador: monitor
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=ORQ_HUB=pc
+ExecStart=/bin/bash %h/skills/global/orquestrador/cron.sh monitor
+TimeoutStartSec=5min

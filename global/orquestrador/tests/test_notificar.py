@@ -21,8 +21,8 @@ class R:
     def __call__(self, argv, **kw):
         txt = " ".join(argv)
         self.chamadas.append(txt)
-        if "is-active" in txt:
-            return subprocess.CompletedProcess(argv, 0, self.rc_active + "\n", "")
+        if "has-session" in txt:
+            return subprocess.CompletedProcess(argv, 0 if self.rc_active == "active" else 1, "", "")
         self.stdin = kw.get("input")
         return subprocess.CompletedProcess(argv, self.rc_ssh, "", "")
 
@@ -85,6 +85,15 @@ class TestDry(Base):
             self.assertFalse(any("mail" in c for c in r.chamadas))
         finally:
             del os.environ["ORQ_DRY"]
+
+
+class TestEnfileirar(Base):
+    def test_enfileirar_so_fila_sem_email(self):
+        r = R(rc_active="inactive")
+        N.enfileirar("volta", fila=self.fila)
+        self.assertFalse(r.chamadas)
+        with open(self.fila) as fh:
+            self.assertEqual(fh.read(), "volta\n")
 
 
 class TestDrenar(Base):
