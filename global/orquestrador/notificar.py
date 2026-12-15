@@ -3,10 +3,11 @@
 
 Canal 1: push do app Claude. `claude -p` NÃO envia push ("Remote Control inactive", testado
 2026-12-15); por isso o texto vai para push.queue e a sessão residente orq-rc (Remote Control)
-drena a fila e chama PushNotification. Canal 2 (urgente, ou orq-rc parado): e-mail via `mail` da
+é acordada por tmux send-keys (DRENAR), drena a fila e chama PushNotification (sem /loop). Canal 2 (urgente, ou orq-rc parado): e-mail via `mail` da
 access (sem credencial no PC).
 
   notificar.py enviar "texto" [--urgente]
+  notificar.py cutucar         (acorda a sessão orq-rc: DRENAR)
   notificar.py drenar          (imprime e esvazia a fila; usado pela sessão orq-rc)
   notificar.py enfileirar "t"  (só fila; a sessão orq-rc devolve push não enviado)
 """
@@ -35,6 +36,17 @@ def _rc_vivo(runner):
     return r.returncode == 0
 
 
+def cutucar(runner=subprocess.run):
+    """Acorda a sessão orq-rc (evento): sem /loop, ela só gasta token quando recebe DRENAR."""
+    try:
+        runner(["tmux", "-L", "orq", "send-keys", "-t", "orq-rc", "-l", "DRENAR"],
+               capture_output=True, text=True)
+        runner(["tmux", "-L", "orq", "send-keys", "-t", "orq-rc", "Enter"],
+               capture_output=True, text=True)
+    except OSError:
+        pass
+
+
 def notificar(texto, urgente=False, runner=subprocess.run, fila=FILA):
     t = _curto(texto)
     canais = []
@@ -47,7 +59,10 @@ def notificar(texto, urgente=False, runner=subprocess.run, fila=FILA):
         pass
     if os.environ.get("ORQ_DRY") == "1":   # teste: sem efeito externo
         return "+".join(canais) if canais else "falhou"
-    if urgente or not _rc_vivo(runner) or not canais:
+    vivo = _rc_vivo(runner)
+    if vivo and canais:
+        cutucar(runner)
+    if urgente or not vivo or not canais:
         assunto = "[orq] " + t[:60]
         try:
             rc, _ = clusters.run("access", "mail -s %s %s" % (_aspas(assunto), EMAIL),
@@ -90,6 +105,7 @@ def main(argv=None):
     q = sub.add_parser("enfileirar")
     q.add_argument("texto")
     sub.add_parser("drenar")
+    sub.add_parser("cutucar")
     a = ap.parse_args(argv)
     if a.cmd == "enviar":
         print(notificar(a.texto, a.urgente))
@@ -99,6 +115,9 @@ def main(argv=None):
         return 0
     if a.cmd == "drenar":
         return drenar()
+    if a.cmd == "cutucar":
+        cutucar()
+        return 0
     ap.print_help()
     return 1
 

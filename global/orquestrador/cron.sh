@@ -23,18 +23,21 @@ rc_sessao() {   # sessão residente com Remote Control: drena push.queue → pus
   fi
   [ "${1:-}" = reiniciar ] && tmux -L orq kill-session -t orq-rc 2>/dev/null
   tmux -L orq has-session -t orq-rc 2>/dev/null && return 0
-  local p="A cada execução: rode \`python3 $D/notificar.py drenar\`. Para CADA linha impressa, envie PushNotification com o texto da linha (sem mudar); se o push NÃO for enviado, rode \`python3 $D/notificar.py enfileirar \"<linha>\"\` para tentar na próxima. Sem linhas: não faça nada. Fora disso, só converse se o usuário escrever pelo app."
+  # sem /loop: a sessão fica ociosa (custo zero) e só age ao receber "DRENAR" (notificar.py cutucar)
+  local p="Você é um relé de push. Ao iniciar e SEMPRE que receber a mensagem DRENAR: rode \`python3 $D/notificar.py drenar\`. Para CADA linha impressa, envie PushNotification com o texto da linha (sem mudar); se o push NÃO for enviado, rode \`python3 $D/notificar.py enfileirar \"<linha>\"\`. Sem linhas: responda só ok. Fora disso, só converse se o usuário escrever pelo app."
   local cl; cl=$(command -v claude) || { echo "claude fora do PATH" >&2; return 1; }
   (cd "$HOME/cofre" && tmux -L orq new-session -d -s orq-rc -x 200 -y 50 \
-    "env -u CLAUDE_CODE_OAUTH_TOKEN $cl --remote-control orquestrador-$HUB --model haiku --allowedTools 'Bash(python3 $D/notificar.py drenar),Bash(python3 $D/notificar.py enfileirar *),PushNotification' -- '/loop 5m $p'")
+    "env -u CLAUDE_CODE_OAUTH_TOKEN $cl --remote-control orquestrador-$HUB --model haiku --allowedTools 'Bash(python3 $D/notificar.py drenar),Bash(python3 $D/notificar.py enfileirar *),PushNotification' -- '$p'")
 }
 
 case "${1:-}" in
   monitor)
     rc_sessao
-    # reinício semanal da sessão (o /loop expira em 30 d; contexto não cresce sem limite)
-    if [ -z "$(find "$E" -maxdepth 1 -name rc.semana -mtime -7 2>/dev/null)" ]; then
-      rc_sessao reiniciar; touch "$E/rc.semana"
+    # reinício a cada 12 h (zera o contexto da sessão) + fallback: fila parada >10 min → cutuca de novo
+    if [ -z "$(find "$E" -maxdepth 1 -name rc.reinicio -mmin -720 2>/dev/null)" ]; then
+      rc_sessao reiniciar; touch "$E/rc.reinicio"
+    elif [ -n "$(find "$E" -maxdepth 1 -name push.queue -size +0 -mmin +10 2>/dev/null)" ]; then
+      python3 "$D/notificar.py" cutucar
     fi
     exec python3 "$D/monitor.py" ;;
   ronda|relatorio|evento) exec bash "$D/run_claude.sh" "$1" ;;
