@@ -9,6 +9,7 @@
   orq criterio <cluster> <dir> --json '<criterio_ok>'   (exit 0 ok · 3 não ok)
   orq mover <projeto> <de> <para> --dir work_<codigo>/<material>
   orq novo <codigo> <material> <cluster> [--vigiar V]
+  orq lider [--minutos N]   (exit 0 = este hub age agora; hub duplo PC/access)
   orq eventos [--pendentes] [--consumir ID ...]
   orq status [--render]
   orq doctor
@@ -22,6 +23,7 @@ import os
 import re
 import shlex
 import shutil
+import socket
 import stat
 import subprocess
 import sys
@@ -29,6 +31,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import clusters  # noqa: E402
+import lider  # noqa: E402
 import registro  # noqa: E402
 
 EMAIL = "robeerto.aguiar.ramos@gmail.com"
@@ -40,7 +43,9 @@ def cfg_padrao():
     return {"jobs": registro.JOBS, "cofre": registro.COFRE,
             "estado": os.environ.get("ORQ_STATE",
                                      os.path.expanduser("~/.local/state/orquestrador")),
-            "dry": os.environ.get("ORQ_DRY") == "1"}
+            "dry": os.environ.get("ORQ_DRY") == "1", "git": os.environ.get("ORQ_GIT", "1") == "1",
+            "hub": os.environ.get("ORQ_HUB") or
+            ("access" if socket.gethostname().startswith("access") else "pc")}
 
 
 def _agora():
@@ -311,6 +316,30 @@ def cmd_novo(a, cfg, runner):
     return 0
 
 
+# ---------------------------------------------------------------- liderança (hub duplo)
+def cmd_lider(a, cfg, runner):
+    """exit 0 = este hub age agora; 1 = não. PC pergunta à access (dona da concessão)."""
+    agora = a.agora if a.agora is not None else time.time()
+    if cfg["hub"] == "access":
+        return 0 if lider.reivindicar("access", agora, a.minutos, cfg["estado"]) else 1
+    py = clusters.CLUSTERS["access"]["py"]
+    if not lider.janela_pc(agora):
+        if not lider.ocupado(cfg["estado"], ("lock.claude",)):
+            try:
+                _rodar("access", "%s %s/lider.py liberar --hub pc --agora %s" % (py, REMOTO, agora),
+                       runner)
+            except clusters.Inacessivel:
+                pass
+        return 1
+    try:
+        rc, out = _rodar("access", "%s %s/lider.py reivindicar --hub pc --minutos %d --agora %s"
+                         % (py, REMOTO, a.minutos, agora), runner)
+    except clusters.Inacessivel:
+        print("access inacessível: PC assume na janela")
+        return 0
+    return 0 if rc == 0 and out.strip().endswith("sim") else 1
+
+
 # ---------------------------------------------------------------- eventos / status / doctor
 def cmd_eventos(a, cfg, runner):
     ev = os.path.join(cfg["estado"], "eventos.jsonl")
@@ -419,6 +448,9 @@ def parser():
     for x in ("codigo", "material", "cluster"):
         s.add_argument(x)
     s.add_argument("--vigiar", choices=["metodo_novo", "material_novo"])
+    s = sub.add_parser("lider")
+    s.add_argument("--minutos", type=int, default=40)
+    s.add_argument("--agora", type=float)
     s = sub.add_parser("eventos")
     s.add_argument("--pendentes", action="store_true")
     s.add_argument("--consumir", nargs="+")
@@ -429,7 +461,7 @@ def parser():
 
 
 CMDS = {"submit": cmd_submit, "cancel": cmd_cancel, "ler": cmd_ler, "put": cmd_put,
-        "sh": cmd_sh, "criterio": cmd_criterio, "mover": cmd_mover, "novo": cmd_novo, "eventos": cmd_eventos,
+        "sh": cmd_sh, "criterio": cmd_criterio, "mover": cmd_mover, "novo": cmd_novo, "lider": cmd_lider, "eventos": cmd_eventos,
         "status": cmd_status, "doctor": cmd_doctor}
 
 
