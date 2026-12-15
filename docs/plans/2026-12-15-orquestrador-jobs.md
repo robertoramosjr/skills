@@ -17,7 +17,8 @@
 - Code in `~/skills/global/orquestrador/`; tests in `~/skills/global/orquestrador/tests/`; run `python3 -m unittest discover -s ~/skills/global/orquestrador/tests`.
 - Stdlib only. `remote_check.py` and `gate.py` run on the clusters: compatible with **Python 3.6** (no walrus, no `dataclasses`, no `match`, no `str.removeprefix`).
 - Clusters (fixed): `harpia`→ssh `harpia`, slurm · `access`→`access2.grid.unesp.br`, slurm · `picasso`→`picasso`, slurm · `coaraci`→`coaraci`, slurm · `bohr`→`bohr`, **pbs** (via `gate-unicamp`).
-- SSH always `-o BatchMode=yes -o ConnectTimeout=15`, a total timeout of 60 s per command, and ControlMaster `~/.ssh/sockets/%r@%h:%p` with `ControlPersist 10m`.
+- SSH always `-o BatchMode=yes -o ConnectTimeout=15`, a total timeout of 60 s per command, and ControlMaster `~/.ssh/sockets/%r@%h:%p` with `ControlPersist 10m` passed as `-o` options inside `clusters.run` (never in `~/.ssh/config`: the user uses VS Code Remote-SSH). Key `~/.ssh/id_ed25519` (no passphrase; works without an agent, checked 2026-12-15), so systemd needs no SSH agent.
+- Headless Claude has **no** raw `ssh`/`rsync`: every cluster access goes through `orq` (`ler`, `put`, `sh`, `submit`, `cancel`, `mover`), so the gate and the cancel guard cannot be bypassed.
 - Validation is **by text** (the stage's `criterio_ok`), never by `COMPLETED`.
 - Cancel only a jobid that is in `jobs.json`, with `vigiar` ≠ null, on the cluster it is registered for. Never by name or pattern, never `scancel -u`.
 - Every autonomous submission goes through `orq submit` (gate + register). Hard rules enforced by `gate.py`:
@@ -50,11 +51,11 @@
 - [ ] **Step 4 (user):** turn off suspend: `sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target`.
 - [ ] **Step 5 (AI):** verify:
   ```bash
-  for h in harpia access2.grid.unesp.br picasso coaraci bohr; do timeout 60 ssh -o BatchMode=yes $h 'echo OK $(hostname)'; done
+  for h in harpia access2.grid.unesp.br picasso coaraci bohr; do env -u SSH_AUTH_SOCK timeout 60 ssh -o BatchMode=yes $h 'echo OK $(hostname); command -v python3; python3 --version'; done
   command -v claude && stat -c %a ~/.config/orquestrador/env   # expect 600
   systemctl status sleep.target | grep -c masked                # expect ≥1
   ```
-  Expected: 5× `OK`; `600`; `masked`.
+  Expected: 5× `OK` with no agent, plus the python3 path of each one (goes into `CLUSTERS[c]["py"]`; ≥ 3.6); `600`; `masked`. Known on 2026-12-15: access `/opt/gridunesp/dist/miniconda/24.4.0/libmamba/bin/python3` 3.12, picasso `/usr/bin/python3` 3.13, coaraci `/opt/spack/.../miniconda3-24.7.1/bin/python3` 3.12; bohr is expected at `~/miniforge3/bin/python3` (non-interactive ssh does not read `.bashrc`).
 
 ### Task 1: `clusters.py` — SSH and queue reading
 
@@ -65,7 +66,7 @@
 
 **Interfaces:**
 - Produces:
-  - `CLUSTERS: dict[str, dict]` with keys `ssh`, `sched` (`"slurm"|"pbs"`), `user`.
+  - `CLUSTERS: dict[str, dict]` with keys `ssh`, `sched` (`"slurm"|"pbs"`), `user`, `py` (absolute path of python3 on the cluster; every remote call to `remote_check.py`/`gate.py` uses it).
   - `run(cluster: str, cmd: str, timeout: int = 60, runner=subprocess.run) -> tuple[int, str]`. Returns (rc, stdout+stderr). rc 255 or a timeout → raises `Inacessivel(cluster)`.
   - `estados(cluster: str, jobids: list[str], runner=...) -> dict[str, str]`. Values ∈ `fila|rodando|fim|falha|cancelado|desconhecido`. Order: active queue (`squeue`/`qstat`), then history (`sacct`/`qstat -x`); not found → `desconhecido`.
   - `parse_squeue(txt) -> dict`, `parse_sacct(txt) -> dict`, `parse_qstat(txt) -> dict` (pure, testable).
@@ -133,6 +134,7 @@
   - CP2K: `ABORT`.
   - CRYSTAL: `ERROR` (except benign warnings listed in the skill's gotchas) or `TOO MANY CYCLES`.
   - Any code: nothing written in the dir for longer than `--idle` while the job is running.
+  - coaraci (except `gpu-x`), job running for more than 10 min: `ssh <nó> top -b -n2 -u roarj` with total %CPU < 3600 (75 % of 4800) → `ruim` with reason `COARACI_SUBUSO` (hard rule from the global CLAUDE.md: requested and idle cores = failure). Optional parameter `--nos <lista>` comes from `squeue -o %N`.
 - `suspeito`: energy rising monotonically for 5 consecutive ionic steps; CP2K `SCF run NOT converged` in an intermediate step.
 
 - [ ] **Step 1: tests** (one per fixture, plus):
@@ -183,7 +185,9 @@
     - runs remote `gate.py` (fails → exit 2 with the failures);
     - runs `sbatch`/`qsub` in `dir` and parses the jobid (`Submitted batch job N` / `N.host`);
     - adds the job to `jobs.json` and updates the plan's `etapa_atual`;
+    - post-submit check (hard rule): SLURM `scontrol show job <id>` with `NumCPUs`/`MailType=…ALL` consistent with the script (coaraci: NumCPUs=48); PBS `qstat -f <id> | grep Mail_` with `abe` and the e-mail. Mismatch → `scancel`/`qdel` of that jobid right away, exit 2;
     - prints the jobid.
+  - `orq ler <cluster> <caminho> [--tail N|--grep PAD]`, `orq put <cluster> <arquivo_local> <destino>` (only under `~/work_*`), `orq sh <cluster> "<cmd>"`: limited access for headless Claude. `sh` refuses (exit 2) any command containing `scancel`, `qdel`, `sbatch`, `qsub`, `rm -r`, `mv ` on directories with a running job; it logs to `acoes.log`.
   - `orq cancel <cluster> <jobid> --motivo "<texto>"`:
     - refuses (exit 2) when the jobid is not in `jobs.json`, has a different cluster, or `vigiar` is null;
     - otherwise runs `scancel`/`qdel`, marks it `cancelado`, and appends the reason to `~/.local/state/orquestrador/acoes.log`.
@@ -195,7 +199,7 @@
   - `orq novo <codigo> <material> <cluster> --vigiar ...`: creates a plan skeleton that passes `validar_plano` (stages copied from the skill's rite when `codigo=vasp|crystal`: stress-k → escolha-malha(`decisao_usuario`) → etot → dos).
   - `orq eventos [--pendentes] [--consumir ID...]`: lists or consumes events by `id` (see Task 6).
   - `orq status [--render]`: table by cluster and project; `--render` calls `atualizar_running_md`.
-  - `orq doctor`: SSH to the 5 clusters, `claude` in PATH, `env` with mode 600, timers active, age of the last tick < 40 min.
+  - `orq doctor`: SSH to the 5 clusters without an agent, `py` from each cluster responding, `claude` in PATH, `env` with mode 600, timers active, age of the last tick < 40 min, last **successful** round < 12 h (from `logs/`), Remote Control session alive (only when path B of Task 7 is in use).
 
 - [ ] **Step 1: tests** (fake `runner`, `tmp` registry):
   ```python
@@ -209,6 +213,8 @@
   def test_submit_registra_jobid():  # sbatch → "Submitted batch job 4242"
       assert main([...], runner=R) == 0 and carregar_jobs(p)[0]["jobid"] == "4242"
   def test_mover_com_job_rodando_recusa(): ...
+  def test_sh_recusa_scancel():  assert main(["sh","coaraci","scancel 123"], runner=R) == 2 and not R.chamadas
+  def test_submit_pos_check_numcpus(): ...   # scontrol NumCPUs=16 on coaraci → qdel/scancel of the jobid, exit 2
   def test_novo_gera_plano_valido(): assert validar_plano(carregar_plano("vasp","x")) == []
   ```
 - [ ] **Step 2:** FAIL → **Step 3:** implement with `argparse`; inject `runner` for the tests → **Step 4:** PASS.
@@ -268,7 +274,7 @@
     - keep `claude remote-control` resident in `orq-rc.service`, logged in through claude.ai;
     - the headless run writes the alert to `~/cofre/00_State/decisoes.md` and to `~/.local/state/orquestrador/push.queue`;
     - the resident session (prompt: "every 10 min, read `push.queue` and send PushNotification for each line, then empty it", via `/loop 10m`) sends the push.
-  - Record the result and the date in `esquema.md`.
+  - Record the result and the date in `esquema.md`. Path B: `orq-rc.service` with `Restart=always` (Remote Control does not come back by itself after a reboot), and the `/loop` is recreated every 25 days (it expires after 30).
 - [ ] **Step 2: tests** (e-mail with a fake runner):
   ```python
   def test_email_corta_300(): notificar("x"*500, False, runner=R); assert len(R.stdin) <= 340
@@ -289,8 +295,9 @@
   1. `flock ~/.local/state/orquestrador/lock.claude` (blocking, 30 min max: an event waits for the round);
   2. `source ~/.config/orquestrador/env`;
   3. `git -C ~/cofre pull --rebase -q && git -C ~/skills pull --rebase -q`; conflict → `notificar("conflito git", urgente)` and exit 1;
-  4. `claude -p "$(cat prompts/comum.md prompts/$modo.md)" --model sonnet --output-format json --allowedTools "Bash(ssh *)" "Bash(rsync *)" "Bash(orq *)" "Bash(python3 ~/skills/*)" "Bash(python3 ~/cofre/tools/*)" "Bash(bash ~/cofre/tools/budget.sh)" "Bash(git -C ~/cofre *)" "Bash(git -C ~/skills *)" Read Edit Write Grep Glob Skill PushNotification`;
-  5. log in `~/.local/state/orquestrador/logs/<ts>-<modo>.json` (keep 30 days).
+  4. `claude -p "$(cat prompts/comum.md prompts/$modo.md)" --model sonnet --output-format json --allowedTools "Bash(orq *)" "Bash(python3 ~/skills/*)" "Bash(python3 ~/cofre/tools/*)" "Bash(bash ~/cofre/tools/budget.sh)" "Bash(git -C ~/cofre *)" "Bash(git -C ~/skills *)" Read Edit Write Grep Glob Skill PushNotification`;
+  5. log in `~/.local/state/orquestrador/logs/<ts>-<modo>.json` (keep 30 days);
+  6. non-zero exit, `"is_error": true`, or an auth/rate-limit error → `notificar("orq <modo> falhou: <1ª linha do erro>", urgente=True)` (expired token and subscription limit otherwise fail silently).
 - Required content of the prompts (decisions; the wording is up to the implementer):
   - **comum.md:**
     - the 5 user rules (copy the spec's "Regras do usuário" section);
@@ -313,6 +320,7 @@
     - `orq status` against `squeue`/`qstat` on every cluster (jobs outside the registry with the user's username → list them in the round summary, never cancel);
     - pending events → the same flow as `evento.md`;
     - pending items `(ia)` of projects whose job ended.
+    - a registered job that became `cancelado` without an entry in `acoes.log` → list it in the summary (cancelled by hand or by the scheduler).
   - **relatorio.md:**
     - write `~/cofre/04_Archive/relatorios/AAAA-MM-DD.md` with, per cluster → per project, ≤ 4 lines: convergence of the jobs that ended in 24 h, results (numbers with units), next stage, and what it will measure (`o_que_levanta` from the plan);
     - add the open `decisoes.md` items at the top;
@@ -342,7 +350,7 @@
   - `ln -sfn ~/skills/global/orquestrador/orq.py ~/.local/bin/orq`;
   - `systemctl --user daemon-reload && systemctl --user enable --now orq-*.timer`;
   - `loginctl enable-linger $USER`;
-  - adds to `~/.ssh/config` (when missing) `Host *` `ControlMaster auto` / `ControlPath ~/.ssh/sockets/%r@%h:%p` / `ControlPersist 10m`.
+  - creates `~/.ssh/sockets` (700). Does **not** touch `~/.ssh/config`.
 
 - [ ] **Step 1:** write the units and `instalar.sh`.
 - [ ] **Step 2:** `bash instalar.sh && systemctl --user list-timers 'orq-*'` → 3 timers with NEXT filled in.
