@@ -35,6 +35,15 @@ Pedido do usuário (2026-12-15): centralizar no PC o acompanhamento dos jobs em 
 - **Código:** `~/skills/global/orquestrador/` (stdlib). Chega aos clusters por `git pull`; `remote_check.py` e `gate.py` rodam lá.
 - **Mobilidade:** rsync com o PC como relay, mesmo caminho relativo `work_<codigo>/<material>/` nos dois lados.
 
+## Hub duplo (decisão do usuário, 2026-12-15, substitui "Hub = este PC")
+- PC = hub seg–sex 08:30–17:00 (horário de trabalho do usuário); access = hub principal fora disso.
+- Quem age é decidido por **concessão** (lease) em `~/.local/state/orquestrador/lease.json` NA ACCESS, com `flock` lá (única máquina que os dois alcançam):
+  - PC só age se renovou a concessão dentro da janela.
+  - Access age se a concessão expirou (falha do PC → assume em ≤ 40 min).
+  - Fora da janela o PC libera a concessão se não estiver rodando.
+- Chave dedicada `~/.ssh/id_orq` na access (comentário `orq-hub-access`), autorizada pelo usuário em 2026-12-15 em harpia, gate-unicamp, coaraci, bohr, picasso e access. SSH com `user@host` explícito e ProxyCommand pelo gate (independe do `~/.ssh/config`).
+- Registro, planos e `acoes` vão para o git do cofre a cada mudança (failover sem estado velho). `orq submit` recusa pasta que já tem job ativo no cluster (idempotente).
+
 ## Pré-requisitos do usuário
 - `ssh-copy-id harpia` e `ssh-copy-id bohr`: a chave é oferecida e recusada nos dois.
 - `claude setup-token`: token de 1 ano para o headless.
