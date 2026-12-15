@@ -238,3 +238,16 @@ class TestShMutacaoDeFila(to.Base):
     def test_scontrol_show_permitido(self):
         self.assertEqual(self.main(["sh", "picasso", "scontrol show job 4009171"],
                                    to.RunnerFake()), 0)
+
+
+class TestPullSkillsDiario(tm.Base):
+    def test_monitor_atualiza_skills_do_cluster_1x_por_dia(self):
+        registro.salvar_jobs([tm.J], self.cfg["jobs"])
+        r = tm.R({"sacct": (0, "4242|RUNNING|0:0\n")})
+        self.tick(tm.T, r)
+        self.tick(tm.T + 1200, r)
+        n = sum("skills" in c and "pull" in c and "@harpia" in c for c in r.chamadas)
+        self.assertEqual(n, 1)
+        self.tick(tm.T + 25 * 3600, r)
+        n = sum("skills" in c and "pull" in c and "@harpia" in c for c in r.chamadas)
+        self.assertEqual(n, 2)

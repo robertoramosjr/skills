@@ -47,6 +47,12 @@ JOBID_OK = re.compile(r"^\d+(_\d+)?$")
 ATIVOS_SLURM = ("PENDING", "RUNNING", "REQUEUED", "SUSPENDED", "CONFIGURING", "COMPLETING")
 
 
+# cluster sem chave/agente p/ o GitHub (bohr): cai no HTTPS público
+PULL_SKILLS = ("git -C ~/skills pull -q --ff-only 2>/dev/null || "
+               "git -C ~/skills pull -q --ff-only https://github.com/robertoramosjr/skills main "
+               "2>&1 | tail -1")
+
+
 class Ocupado(Exception):
     pass
 
@@ -237,7 +243,7 @@ def cmd_submit(a, cfg, runner):
     if erros:
         print("RECUSADO: %s" % "; ".join(erros))
         return 2
-    _rodar(c, "git -C ~/skills pull -q 2>&1 | tail -1", runner)
+    _rodar(c, PULL_SKILLS, runner)
     plano = _plano_ou_none(a.codigo, a.projeto, cfg)
     legado = " --legado" if plano and plano.get("pasta_legada") else ""
     rc, out = _rodar(c, "%s %s/gate.py --cluster %s --script %s --dir %s%s" % (

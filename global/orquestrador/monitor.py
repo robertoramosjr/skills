@@ -21,6 +21,7 @@ POLL = ("fila", "rodando", "desconhecido")
 SEIS_H = 6 * 3600
 CPU_MIN_COARACI = 3600      # 75 % de 4800 (nó inteiro, regra COARACI)
 CODIGOS_SAUDE = ("vasp", "turbomole", "cp2k", "crystal")
+PULL_SKILLS = orq.PULL_SKILLS
 
 
 def _json(path, padrao):
@@ -124,6 +125,7 @@ def _tick(agora, runner, disparar, cfg):
     jobs = registro.carregar_jobs(cfg["jobs"])
     inac = _json(os.path.join(est, "inacessivel.json"), {})
     prev = _json(os.path.join(est, "saude_prev.json"), {})
+    puxado = _json(os.path.join(est, "skills_pull.json"), {})
     novos_prev, eventos, mudancas, status = {}, [], {}, {}
 
     por_cluster = {}
@@ -135,6 +137,13 @@ def _tick(agora, runner, disparar, cfg):
         if estourou():          # clusters travados: o resto fica para o próximo tick (sem perder o ping)
             status[c] = "adiado"
             continue
+        if agora - puxado.get(c, 0) >= 24 * 3600:   # saúde/critério rodam o código do cluster
+            try:
+                clusters.run(c, PULL_SKILLS, runner=runner,
+                             timeout=90)
+                puxado[c] = agora
+            except clusters.Inacessivel:
+                pass
         try:
             est_novo = clusters.estados(c, [j["jobid"] for j in lista], runner=runner)
             status[c] = "ok"
@@ -216,6 +225,7 @@ def _tick(agora, runner, disparar, cfg):
                           % (len(mudancas), len(novos)), runner)
     _gravar(os.path.join(est, "inacessivel.json"), inac)
     _gravar(os.path.join(est, "saude_prev.json"), novos_prev)
+    _gravar(os.path.join(est, "skills_pull.json"), puxado)
     _gravar(os.path.join(est, "ultimo_tick.json"),
             {"ts": _iso(agora), "clusters": status, "eventos": len(novos)})
     if pendentes:        # enquanto houver pendente, o modo evento é chamado (ele sai se o lock.claude estiver ocupado)
