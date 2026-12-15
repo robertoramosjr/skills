@@ -1,0 +1,173 @@
+import fcntl
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import contextmanager
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(AQUI))
+
+import monitor  # noqa: E402
+import registro  # noqa: E402
+
+T = 1_800_000_000.0
+J = {"jobid": "4242", "cluster": "harpia", "projeto": "luminol", "codigo": "turbomole",
+     "etapa": "opt", "dir": "~/work_turbomole/luminol/opt_def2-TZVP_m06-2x", "saida": "",
+     "vigiar": None, "estado": "rodando", "submetido": "2026-12-15T09:00:00",
+     "atualizado": "2026-12-15T09:00:00"}
+
+
+class R:
+    """Runner: chave contida no comando remoto → (rc, saida). rc 255 = inacessível."""
+
+    def __init__(self, respostas=None, inacessivel=()):
+        self.respostas = respostas or {}
+        self.inacessivel = inacessivel
+        self.chamadas = []
+
+    def __call__(self, argv, **kw):
+        txt = " ".join(argv)
+        self.chamadas.append(txt)
+        for c in self.inacessivel:
+            if " %s " % c in " %s " % txt:
+                return subprocess.CompletedProcess(argv, 255, "", "")
+        for chave, (rc, out) in self.respostas.items():
+            if chave in txt:
+                return subprocess.CompletedProcess(argv, rc, out, "")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.cfg = {"jobs": os.path.join(self.tmp, "jobs.json"), "cofre": self.tmp,
+                    "estado": os.path.join(self.tmp, "state"), "dry": False}
+        os.makedirs(self.cfg["estado"])
+        self.disparos = 0
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def disparar(self):
+        self.disparos += 1
+
+    def tick(self, agora, runner):
+        return monitor.tick(agora, runner, self.disparar, self.cfg)
+
+    def linhas(self):
+        p = os.path.join(self.cfg["estado"], "eventos.jsonl")
+        return [json.loads(l) for l in open(p)] if os.path.exists(p) else []
+
+    @contextmanager
+    def flock_tomado(self, nome):
+        with open(os.path.join(self.cfg["estado"], nome), "w") as fh:
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            yield
+
+
+class TestTick(Base):
+    def test_inacessivel_nao_vira_fim(self):
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        ev = self.tick(T, R(inacessivel=("harpia",)))
+        self.assertEqual({e["tipo"] for e in ev}, {"inacessivel"})
+        self.assertEqual(registro.carregar_jobs(self.cfg["jobs"])[0]["estado"], "rodando")
+        with open(os.path.join(self.cfg["estado"], "ultimo_tick.json")) as fh:
+            self.assertEqual(json.load(fh)["clusters"]["harpia"], "inacessivel")
+
+    def test_inacessivel_1x_por_6h(self):
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        self.tick(T, R(inacessivel=("harpia",)))
+        self.assertEqual(self.tick(T + 3600, R(inacessivel=("harpia",))), [])
+        self.assertEqual(len(self.tick(T + 6 * 3600 + 1, R(inacessivel=("harpia",)))), 1)
+
+    def test_sumido_vira_desconhecido(self):
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        ev = self.tick(T, R({"sacct": (0, ""), "squeue": (0, "")}))
+        self.assertEqual([e["tipo"] for e in ev], ["desconhecido"])
+        self.assertEqual(registro.carregar_jobs(self.cfg["jobs"])[0]["estado"], "desconhecido")
+
+    def test_fim_dispara_uma_vez(self):
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        r = R({"sacct": (0, "4242|COMPLETED|0:0\n")})
+        self.tick(T, r)
+        self.tick(T + 1200, r)
+        self.assertEqual(len(self.linhas()), 1)
+        self.assertEqual(self.linhas()[0]["tipo"], "fim")
+        self.assertEqual(self.disparos, 1)
+
+    def test_cancelado_fora_do_orq_vira_falha(self):
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        ev = self.tick(T, R({"sacct": (0, "4242|CANCELLED by 1|0:0\n")}))
+        self.assertEqual(ev[0]["tipo"], "falha")
+
+    def test_sem_mudanca_sem_evento(self):
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        self.assertEqual(self.tick(T, R({"sacct": (0, "4242|RUNNING|0:0\n")})), [])
+        self.assertEqual(self.disparos, 0)
+
+    def test_ruim_imediato_suspeito_2x(self):
+        registro.salvar_jobs([dict(J, vigiar="material_novo")], self.cfg["jobs"])
+        ruim = R({"sacct": (0, "4242|RUNNING|0:0\n"),
+                  "remote_check.py saude": (0, '{"nivel": "ruim", "motivos": ["PARADO"]}')})
+        ev = self.tick(T, ruim)
+        self.assertEqual([e["tipo"] for e in ev], ["saude"])
+
+        shutil.rmtree(self.cfg["estado"])
+        os.makedirs(self.cfg["estado"])
+        susp = R({"sacct": (0, "4242|RUNNING|0:0\n"),
+                  "remote_check.py saude": (0, '{"nivel": "suspeito", "motivos": ["x"]}')})
+        self.assertEqual(self.tick(T, susp), [])
+        self.assertEqual([e["tipo"] for e in self.tick(T + 1200, susp)], ["saude"])
+
+    def test_nao_vigiado_sem_checagem_de_saude(self):
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        r = R({"sacct": (0, "4242|RUNNING|0:0\n")})
+        self.tick(T, r)
+        self.assertFalse(any("remote_check" in c for c in r.chamadas))
+
+    def test_coaraci_passa_nos_para_cpu(self):
+        j = dict(J, cluster="coaraci", vigiar="metodo_novo", codigo="vasp",
+                 rodando_desde=T - 3600)
+        registro.salvar_jobs([j], self.cfg["jobs"])
+        r = R({"sacct": (0, "4242|RUNNING|0:0\n"), "squeue": (0, "cn042|par48-x\n"),
+               "remote_check.py saude": (0, '{"nivel": "ok", "motivos": []}')})
+        self.tick(T, r)
+        chk = [c for c in r.chamadas if "remote_check.py saude" in c][0]
+        self.assertIn("--nos cn042", chk)
+        self.assertIn("--cpu-min 3600", chk)
+
+    def test_lock_ocupado_pula(self):
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        r = R()
+        with self.flock_tomado("lock.monitor"):
+            self.assertEqual(self.tick(T, r), [])
+        self.assertEqual(r.chamadas, [])
+
+    def test_ronda_rodando_nao_bloqueia_monitor(self):
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        r = R({"sacct": (0, "4242|RUNNING|0:0\n")})
+        with self.flock_tomado("lock.claude"):
+            self.tick(T, r)
+        self.assertNotEqual(r.chamadas, [])
+
+    def test_nao_perde_job_adicionado_durante_tick(self):
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        novo = dict(J, jobid="5555", estado="fila")
+        cfg = self.cfg
+
+        class R2(R):
+            def __call__(self, argv, **kw):  # orq submit grava no meio da consulta
+                registro.salvar_jobs(registro.carregar_jobs(cfg["jobs"]) + [novo], cfg["jobs"])
+                return R.__call__(self, argv, **kw)
+        self.tick(T, R2({"sacct": (0, "4242|COMPLETED|0:0\n")}))
+        ids = {j["jobid"]: j["estado"] for j in registro.carregar_jobs(self.cfg["jobs"])}
+        self.assertEqual(ids["4242"], "fim")
+        self.assertIn("5555", ids)
+
+
+if __name__ == "__main__":
+    unittest.main()

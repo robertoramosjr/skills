@@ -132,8 +132,8 @@ class TestSubmit(Base):
         self.assertIn("DRY", self.saida)
 
     def test_submit_atualiza_etapa_do_plano(self):
-        orq.main(["novo", "vasp", "nacoo2", "coaraci", "--vigiar", "material_novo"],
-                 runner=RunnerFake(), cfg=self.cfg)
+        self.main(["novo", "vasp", "nacoo2", "coaraci", "--vigiar", "material_novo"],
+                  RunnerFake())
         R = RunnerFake({"sbatch": (0, "Submitted batch job 4242\n"),
                         "scontrol": (0, SCONTROL_OK)})
         args = list(self.ARGS)
