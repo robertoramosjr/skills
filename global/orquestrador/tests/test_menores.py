@@ -219,3 +219,10 @@ class TestLegendaNaoDuplica(to.Base):
         registro.atualizar_running_md([to.J], p)
         registro.atualizar_running_md([to.J], p)
         self.assertEqual(open(p).read().count("<!-- F fila"), 1)
+
+
+class TestDoctorSocketOrq(to.Base):
+    def test_doctor_procura_orq_rc_no_socket_proprio(self):
+        r = to.RunnerFake()
+        self.main(["doctor"], r)
+        self.assertTrue(r.chamou("tmux -L orq has-session -t orq-rc"))
