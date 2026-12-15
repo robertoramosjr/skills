@@ -1,0 +1,320 @@
+
+bohr: 
+                                                            Req'd  Req'd   Elap
+Job ID          Username Queue    Jobname    SessID NDS TSK Memory Time  S Time
+--------------- -------- -------- ---------- ------ --- --- ------ ----- - -----
+367573.bohr     roarj    par40    t12_2x2     47313   1  40    --  15:00 R 06:02
+Job Id: 367573.bohr
+    Job_Name = t12_2x2
+    Job_Owner = roarj@bohr.cluster
+    resources_used.cpupercent = 4000
+    resources_used.cput = 54:51:34
+    resources_used.mem = 30964kb
+    resources_used.ncpus = 40
+    resources_used.vmem = 916348kb
+    resources_used.walltime = 06:02:47
+    job_state = R
+    queue = par40
+    server = bohr
+    Checkpoint = u
+    ctime = Mon Dec 14 17:01:54 2026
+    Error_Path = bohr.cluster:/home/des01/zacarias/roarj/work_crystal/2x2-lote/
+	_testes/t12_2x2.e367573
+    exec_host = node08/0*40
+    exec_vnode = (node08:ncpus=40)
+    Hold_Types = n
+    Join_Path = oe
+    Keep_Files = n
+    Mail_Points = abe
+    Mail_Users = robeerto.aguiar.ramos@gmail.com
+    mtime = Tue Dec 15 09:22:49 2026
+    Output_Path = bohr.cluster:/home/des01/zacarias/roarj/work_crystal/2x2-lote
+	/_testes/t12.log
+    Priority = 0
+    qtime = Mon Dec 14 17:01:54 2026
+    Rerunable = True
+    Resource_List.mpiprocs = 40
+    Resource_List.ncpus = 40
+    Resource_List.nodect = 1
+    Resource_List.nodes = 1:ppn=40
+    Resource_List.place = scatter
+    Resource_List.select = 1:ncpus=40:mpiprocs=40
+    Resource_List.walltime = 15:00:00
+    stime = Tue Dec 15 03:20:04 2026
+    session_id = 47313
+    jobdir = /home/des01/zacarias/roarj
+    substate = 42
+    Variable_List = PBS_O_HOME=/home/des01/zacarias/roarj,
+	PBS_O_LANG=pt_BR.UTF-8,PBS_O_LOGNAME=roarj,
+	PBS_O_PATH=/home/des01/zacarias/roarj/miniforge3/bin:/home/des01/zacar
+	ias/roarj/miniforge3/condabin:/home/sw/mathematica/bin:/opt/ohpc/pub/co
+	mpiler/intel/compilers_and_libraries_2016.1.150/linux/mpi/intel64/bin:/
+	opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/mpirt/bin/intel64:/o
+	pt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/bin/intel64:/opt/ohpc
+	/pub/compiler/intel/composer_xe_2015.6.233/debugger/gdb/intel64_mic/bin
+	:/opt/xcat/bin:/opt/xcat/sbin:/opt/xcat/share/xcat/tools:/opt/ohpc/pub/
+	mpi/openmpi3-gnu8/3.1.4/bin:/opt/ohpc/pub/compiler/gcc/8.3.0/bin:/opt/o
+	hpc/pub/utils/prun/1.3:/opt/ohpc/pub/utils/autotools/bin:/opt/ohpc/pub/
+	bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/opt/pbs/bin:/hom
+	e/des01/zacarias/roarj/.local/bin:/home/des01/zacarias/roarj/bin,
+	PBS_O_MAIL=/var/spool/mail/roarj,PBS_O_SHELL=/bin/bash,
+	PBS_O_WORKDIR=/home/des01/zacarias/roarj/work_crystal/2x2-lote/_testes
+	,PBS_O_SYSTEM=Linux,CONGO_URL=http://127.0.0.1:12429,CONGO_PORT=12430,
+	LMOD_FAMILY_COMPILER_VERSION=8.3.0,
+	CLAUDE_CODE_MESSAGING_TOKEN=7f9cff4e397c51a4b51d8b53d4fbdc98,
+	CONGO_SERVER_HOST=127.0.0.1,
+	MANPATH=/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/man/en_US:
+	/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/debugger/gdb/intel6
+	4/share/man:/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/debugge
+	r/gdb/intel64_mic/share/man:/opt/ohpc/pub/compiler/intel/compilers_and_
+	libraries_2016.1.150/linux/mpi/man:/opt/xcat/share/man:/opt/ohpc/pub/mp
+	i/openmpi3-gnu8/3.1.4/share/man:/opt/ohpc/pub/compiler/gcc/8.3.0/share/
+	man:/opt/ohpc/pub/utils/autotools/share/man:/usr/local/share/man:/usr/s
+	hare/man/overrides:/usr/share/man/en:/usr/share/man:/opt/pbs/share/man:
+	:,NoDefaultCurrentDirectoryInExePath=1,XDG_SESSION_ID=930930,
+	LESS_TERMCAP_mb=[1;31m,CLAUDE_EFFORT=medium,
+	CLAUDE_CODE_ENTRYPOINT=cli,HOSTNAME=bohr,GUESTFISH_INIT=\\e[1;34m,
+	_ModuleTable003_=WyJzdGF0dXMiXT0iYWN0aXZlIixbInVzZXJOYW1lIl09ImludGVsL
+	zIwMTUiLH0sb2hwYz17WyJmbiJdPSIvb3B0L29ocGMvcHViL21vZHVsZWZpbGVzL29ocGMi
+	LFsiZnVsbE5hbWUiXT0ib2hwYyIsWyJsb2FkT3JkZXIiXT01LHByb3BUPXt9LFsic3RhY2t
+	EZXB0aCJdPTAsWyJzdGF0dXMiXT0iYWN0aXZlIixbInVzZXJOYW1lIl09Im9ocGMiLH0sb3
+	Blbm1waTM9e1siZm4iXT0iL29wdC9vaHBjL3B1Yi9tb2R1bGVkZXBzL2dudTgvb3Blbm1wa
+	TMvMy4xLjQiLFsiZnVsbE5hbWUiXT0ib3Blbm1waTMvMy4xLjQiLFsibG9hZE9yZGVyIl09
+	NCxwcm9wVD17fSxbInN0YWNrRGVwdGgiXT0xLFsic3RhdHVzIl09ImFjdGl2ZSIsWyJ1c2V
+	yTmFtZSJdPSJvcGVubXBpMyIsfSxwcnVu,LESS_TERMCAP_md=[1;35m,
+	INTEL_LICENSE_FILE=/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233
+	/licenses:/opt/intel/licenses:/root/intel/licenses,
+	LESS_TERMCAP_me=[0m,SHELL=/bin/bash,TERM=xterm-256color,
+	__LMOD_REF_COUNT_MODULEPATH=/opt/ohpc/pub/moduledeps/gnu8-openmpi3:1;/
+	opt/ohpc/pub/moduledeps/gnu8:1;/opt/ohpc/pub/modulefiles:1;/opt/ohpc/ad
+	min/spack/0.23/share/spack/modules/linux-centos7-skylake_avx512:1,
+	HISTSIZE=1000,LMOD_ROOT=/opt/ohpc/admin/lmod,CLAUDE_PID=308933,
+	CLAUDE_CODE_CHILD_SESSION=1,SSH_CLIENT=143.106.6.52 38822 22,
+	CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS=0,
+	LIBRARY_PATH=/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/compi
+	ler/lib/intel64:/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/ipp
+	/../compiler/lib/intel64:/opt/ohpc/pub/compiler/intel/composer_xe_2015.
+	6.233/ipp/lib/intel64:/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.2
+	33/mkl/lib/intel64:/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/
+	tbb/lib/intel64/gcc4.4,CONDA_SHLVL=1,CONDA_PROMPT_MODIFIER=,
+	LMOD_PKG=/opt/ohpc/admin/lmod/lmod,
+	OLDPWD=/home/des01/zacarias/roarj/work_crystal/2x2-lote,
+	LMOD_VERSION=8.1.18,LESS_TERMCAP_ue=[0m,SSH_TTY=/dev/pts/31,
+	MIC_LD_LIBRARY_PATH=/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.23
+	3/mpirt/lib/mic:/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/com
+	piler/lib/mic:/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/mkl/l
+	ib/mic:/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/tbb/lib/mic,
+	__LMOD_REF_COUNT_LOADEDMODULES=autotools:1;prun/1.3:1;gnu8/8.3.0:1;ope
+	nmpi3/3.1.4:1;ohpc:1;impi/5.1:1;intel/2015:1,PERL_BADLANG=0,
+	GIT_EDITOR=true,AI_AGENT=claude-code_2-1-346_agent,
+	QT_GRAPHICSSYSTEM_CHECKED=1,USER=roarj,
+	_CONDA_EXE=/home/des01/zacarias/roarj/miniforge3/bin/conda,
+	LS_COLORS=rs=0:di=1;34:ln=36:mh=0:pi=33:so=35:do=35:bd=33;1:cd=33;1:or
+	=31;1:mi=31;1:su=37;41:sg=30;43:ca=30;41:tw=30;42:ow=34;42:st=37;44:ex=
+	1;32:*.tar=31:*.tgz=31:*.gz=31:*.bz2=31:*.xz=31:*.zst=31:*.zip=31:*.7z=
+	31:*.png=35:*.jpg=35:*.jpeg=35:*.eps=35:*.pdf=35:*.svg=35:*.gif=35:*.ou
+	t=33:*.log=90:*.err=31:*.sh=32:*.py=32:*.md=37:*.tex=37,
+	LD_LIBRARY_PATH=/opt/ohpc/pub/compiler/intel/compilers_and_libraries_2
+	016.1.150/linux/mpi/mic/lib:/home/sw/masternode/intel/2015/install/mpi/
+	compilers_and_libraries_2016.1.150/linux/mpi/intel64/lib:/opt/ohpc/pub/
+	compiler/intel/composer_xe_2015.6.233/compiler/lib/intel64:/opt/ohpc/pu
+	b/compiler/intel/composer_xe_2015.6.233/mpirt/lib/intel64:/opt/ohpc/pub
+	/compiler/intel/composer_xe_2015.6.233/ipp/../compiler/lib/intel64:/opt
+	/ohpc/pub/compiler/intel/composer_xe_2015.6.233/ipp/lib/intel64:/opt/oh
+	pc/pub/compiler/intel/composer_xe_2015.6.233/ipp/tools/intel64/perfsys:
+	/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/mkl/lib/intel64:/op
+	t/ohpc/pub/compiler/intel/composer_xe_2015.6.233/tbb/lib/intel64/gcc4.4
+	:/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/debugger/libipt/in
+	tel64/lib:/opt/ohpc/pub/compiler/intel/compilers_and_libraries_2016.1.1
+	50/linux/mpi/intel64/lib:/opt/ohpc/pub/mpi/openmpi3-gnu8/3.1.4/lib:/opt
+	/ohpc/pub/compiler/gcc/8.3.0/lib64,XCATROOT=/opt/xcat,
+	CONDA_EXE=/home/des01/zacarias/roarj/miniforge3/bin/conda,
+	MIC_LIBRARY_PATH=/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/c
+	ompiler/lib/mic:/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/mpi
+	rt/lib/mic:/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/tbb/lib/
+	mic,
+	_ModuleTable004_=PXtbImZuIl09Ii9vcHQvb2hwYy9wdWIvbW9kdWxlZmlsZXMvcHJ1b
+	i8xLjMiLFsiZnVsbE5hbWUiXT0icHJ1bi8xLjMiLFsibG9hZE9yZGVyIl09Mixwcm9wVD17
+	fSxbInN0YWNrRGVwdGgiXT0xLFsic3RhdHVzIl09ImFjdGl2ZSIsWyJ1c2VyTmFtZSJdPSJ
+	wcnVuIix9LH0sbXBhdGhBPXsiL29wdC9vaHBjL3B1Yi9tb2R1bGVkZXBzL2dudTgtb3Blbm
+	1waTMiLCIvb3B0L29ocGMvcHViL21vZHVsZWRlcHMvZ251OCIsIi9vcHQvb2hwYy9wdWIvb
+	W9kdWxlZmlsZXMiLCIvb3B0L29ocGMvYWRtaW4vc3BhY2svMC4yMy9zaGFyZS9zcGFjay9t
+	b2R1bGVzL2xpbnV4LWNlbnRvczctc2t5bGFrZV9hdng1MTIiLH0sWyJzeXN0ZW1CYXNlTVB
+	BVEgiXT0iL29wdC9vaHBjL3B1Yi9tb2R1,
+	CPATH=/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/ipp/include:
+	/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/mkl/include:/opt/oh
+	pc/pub/compiler/intel/composer_xe_2015.6.233/tbb/include,
+	SSH_AUTH_SOCK=/home/des01/zacarias/roarj/.ssh/agent.sock,
+	__LMOD_REF_COUNT__LMFILES_=/opt/ohpc/pub/modulefiles/autotools:1;/opt/
+	ohpc/pub/modulefiles/prun/1.3:1;/opt/ohpc/pub/modulefiles/gnu8/8.3.0:1;
+	/opt/ohpc/pub/moduledeps/gnu8/openmpi3/3.1.4:1;/opt/ohpc/pub/modulefile
+	s/ohpc:1;/opt/ohpc/pub/modulefiles/impi/5.1.lua:1;/opt/ohpc/pub/modulef
+	iles/intel/2015:1,
+	CLAUDE_CODE_CHILD_NOTES_DIR=/tmp/claude-1010076/-home-des01-zacarias-r
+	oarj/b03429f5-d15a-4330-a4d9-6bf774eff297/started,
+	GUESTFISH_PS1=\\[\\e[1;32m\\]><fs>\\[\\e[0;31m\\],
+	LMOD_PREPEND_BLOCK=normal,LMOD_FAMILY_MPI_VERSION=3.1.4,_CE_CONDA=,
+	LESS_TERMCAP_us=[4;32m,CONGO_CONSOLE_TIMEOUT=3,
+	NLSPATH=/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/compiler/l
+	ib/intel64/locale/%l_%t/%N:/opt/ohpc/pub/compiler/intel/composer_xe_201
+	5.6.233/ipp/lib/intel64/locale/%l_%t/%N:/opt/ohpc/pub/compiler/intel/co
+	mposer_xe_2015.6.233/mkl/lib/intel64/locale/%l_%t/%N:/opt/ohpc/pub/comp
+	iler/intel/composer_xe_2015.6.233/debugger/gdb/intel64_mic/share/locale
+	/%l_%t/%N:/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/debugger/
+	gdb/intel64/share/locale/%l_%t/%N,
+	PATH=/home/des01/zacarias/roarj/miniforge3/bin:/home/des01/zacarias/ro
+	arj/miniforge3/condabin:/home/sw/mathematica/bin:/opt/ohpc/pub/compiler
+	/intel/compilers_and_libraries_2016.1.150/linux/mpi/intel64/bin:/opt/oh
+	pc/pub/compiler/intel/composer_xe_2015.6.233/mpirt/bin/intel64:/opt/ohp
+	c/pub/compiler/intel/composer_xe_2015.6.233/bin/intel64:/opt/ohpc/pub/c
+	ompiler/intel/composer_xe_2015.6.233/debugger/gdb/intel64_mic/bin:/opt/
+	xcat/bin:/opt/xcat/sbin:/opt/xcat/share/xcat/tools:/opt/ohpc/pub/mpi/op
+	enmpi3-gnu8/3.1.4/bin:/opt/ohpc/pub/compiler/gcc/8.3.0/bin:/opt/ohpc/pu
+	b/utils/prun/1.3:/opt/ohpc/pub/utils/autotools/bin:/opt/ohpc/pub/bin:/u
+	sr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/opt/pbs/bin:/home/des0
+	1/zacarias/roarj/.local/bin:/home/des01/zacarias/roarj/bin,
+	MAIL=/var/spool/mail/roarj,
+	_ModuleTable001_=X01vZHVsZVRhYmxlXz17WyJNVHZlcnNpb24iXT0zLFsiY19yZWJ1a
+	WxkVGltZSJdPWZhbHNlLFsiY19zaG9ydFRpbWUiXT1mYWxzZSxkZXB0aFQ9e30sZmFtaWx5
+	PXtbIk1QSSJdPSJvcGVubXBpMyIsWyJjb21waWxlciJdPSJnbnU4Iix9LG1UPXthdXRvdG9
+	vbHM9e1siZm4iXT0iL29wdC9vaHBjL3B1Yi9tb2R1bGVmaWxlcy9hdXRvdG9vbHMiLFsiZn
+	VsbE5hbWUiXT0iYXV0b3Rvb2xzIixbImxvYWRPcmRlciJdPTEscHJvcFQ9e30sWyJzdGFja
+	0RlcHRoIl09MSxbInN0YXR1cyJdPSJhY3RpdmUiLFsidXNlck5hbWUiXT0iYXV0b3Rvb2xz
+	Iix9LGdudTg9e1siZm4iXT0iL29wdC9vaHBjL3B1Yi9tb2R1bGVmaWxlcy9nbnU4LzguMy4
+	wIixbImZ1bGxOYW1lIl09ImdudTgvOC4z,
+	__LMOD_REF_COUNT_NLSPATH=/opt/ohpc/pub/compiler/intel/composer_xe_2015
+	.6.233/compiler/lib/intel64/locale/%l_%t/%N:1;/opt/ohpc/pub/compiler/in
+	tel/composer_xe_2015.6.233/ipp/lib/intel64/locale/%l_%t/%N:1;/opt/ohpc/
+	pub/compiler/intel/composer_xe_2015.6.233/mkl/lib/intel64/locale/%l_%t/
+	%N:1;/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/debugger/gdb/i
+	ntel64_mic/share/locale/%l_%t/%N:1;/opt/ohpc/pub/compiler/intel/compose
+	r_xe_2015.6.233/debugger/gdb/intel64/share/locale/%l_%t/%N:1,
+	CONGO_SSL_INSECURE=false,
+	XML_CATALOG_FILES=file:///home/des01/zacarias/roarj/miniforge3/etc/xml
+	/catalog file:///etc/xml/catalog,LMOD_SETTARG_CMD=:,
+	CONDA_PREFIX=/home/des01/zacarias/roarj/miniforge3,
+	PWD=/home/des01/zacarias/roarj/work_crystal/2x2-lote/_testes,
+	_LMFILES_=/opt/ohpc/pub/modulefiles/autotools:/opt/ohpc/pub/modulefile
+	s/prun/1.3:/opt/ohpc/pub/modulefiles/gnu8/8.3.0:/opt/ohpc/pub/moduledep
+	s/gnu8/openmpi3/3.1.4:/opt/ohpc/pub/modulefiles/ohpc:/opt/ohpc/pub/modu
+	lefiles/impi/5.1.lua:/opt/ohpc/pub/modulefiles/intel/2015,
+	LANG=pt_BR.UTF-8,
+	MODULEPATH=/opt/ohpc/pub/moduledeps/gnu8-openmpi3:/opt/ohpc/pub/module
+	deps/gnu8:/opt/ohpc/pub/modulefiles:/opt/ohpc/admin/spack/0.23/share/sp
+	ack/modules/linux-centos7-skylake_avx512,GUESTFISH_OUTPUT=\\e[0m,
+	KDEDIRS=/usr,
+	LOADEDMODULES=autotools:prun/1.3:gnu8/8.3.0:openmpi3/3.1.4:ohpc:impi/5
+	.1:intel/2015,_ModuleTable_Sz_=5,
+	__LMOD_REF_COUNT_INFOPATH=/opt/ohpc/pub/compiler/intel/composer_xe_201
+	5.6.233/debugger/gdb/intel64/share/info:1;/opt/ohpc/pub/compiler/intel/
+	composer_xe_2015.6.233/debugger/gdb/intel64_mic/share/info:1,
+	CLAUDE_CODE_SESSION_ATTENDED=1,
+	LMOD_CMD=/opt/ohpc/admin/lmod/lmod/libexec/lmod,
+	_ModuleTable005_=bGVmaWxlczovb3B0L29ocGMvYWRtaW4vc3BhY2svMC4yMy9zaGFyZ
+	S9zcGFjay9tb2R1bGVzL2xpbnV4LWNlbnRvczctc2t5bGFrZV9hdng1MTIiLH0=,
+	HISTCONTROL=ignoredups,_CE_M=,
+	_CONDA_ROOT=/home/des01/zacarias/roarj/miniforge3,
+	HOME=/home/des01/zacarias/roarj,SHLVL=2,
+	__LMOD_REF_COUNT_PATH=/opt/ohpc/pub/compiler/intel/compilers_and_libra
+	ries_2016.1.150/linux/mpi/intel64/bin:2;/opt/ohpc/pub/compiler/intel/co
+	mposer_xe_2015.6.233/mpirt/bin/intel64:1;/opt/ohpc/pub/compiler/intel/c
+	omposer_xe_2015.6.233/bin/intel64:1;/opt/ohpc/pub/compiler/intel/compos
+	er_xe_2015.6.233/debugger/gdb/intel64_mic/bin:1;/opt/xcat/bin:1;/opt/xc
+	at/sbin:1;/opt/xcat/share/xcat/tools:1;/opt/ohpc/pub/mpi/openmpi3-gnu8/
+	3.1.4/bin:1;/opt/ohpc/pub/compiler/gcc/8.3.0/bin:1;/opt/ohpc/pub/utils/
+	prun/1.3:1;/opt/ohpc/pub/utils/autotools/bin:1;/opt/ohpc/pub/bin:1;/usr
+	/local/bin:1;/usr/bin:1;/usr/local/sbin:1;/usr/sbin:1;/opt/pbs/bin:1,
+	__LMOD_REF_COUNT_MIC_LIBRARY_PATH=/opt/ohpc/pub/compiler/intel/compose
+	r_xe_2015.6.233/compiler/lib/mic:1;/opt/ohpc/pub/compiler/intel/compose
+	r_xe_2015.6.233/mpirt/lib/mic:1;/opt/ohpc/pub/compiler/intel/composer_x
+	e_2015.6.233/tbb/lib/mic:1,
+	CLAUDE_CODE_EXECPATH=/home/des01/zacarias/roarj/.local/share/claude/ve
+	rsions/2.1.346,
+	__LMOD_REF_COUNT_CPATH=/opt/ohpc/pub/compiler/intel/composer_xe_2015.6
+	.233/ipp/include:1;/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/
+	mkl/include:1;/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/tbb/i
+	nclude:1,MPI_DIR=/opt/ohpc/pub/mpi/openmpi3-gnu8/3.1.4,
+	_ModuleTable002_=LjAiLFsibG9hZE9yZGVyIl09Myxwcm9wVD17fSxbInN0YWNrRGVwd
+	GgiXT0xLFsic3RhdHVzIl09ImFjdGl2ZSIsWyJ1c2VyTmFtZSJdPSJnbnU4Iix9LGltcGk9
+	e1siZm4iXT0iL29wdC9vaHBjL3B1Yi9tb2R1bGVmaWxlcy9pbXBpLzUuMS5sdWEiLFsiZnV
+	sbE5hbWUiXT0iaW1waS81LjEiLFsibG9hZE9yZGVyIl09Nixwcm9wVD17fSxbInN0YWNrRG
+	VwdGgiXT0wLFsic3RhdHVzIl09ImFjdGl2ZSIsWyJ1c2VyTmFtZSJdPSJpbXBpLzUuMSIsf
+	SxbImludGVsLzIwMTUiXT17WyJmbiJdPSIvb3B0L29ocGMvcHViL21vZHVsZWZpbGVzL2lu
+	dGVsLzIwMTUiLFsiZnVsbE5hbWUiXT0iaW50ZWwvMjAxNSIsWyJsb2FkT3JkZXIiXT03LHB
+	yb3BUPXt9LFsic3RhY2tEZXB0aCJdPTAs,
+	__LMOD_REF_COUNT_INCLUDE=/opt/ohpc/pub/compiler/gcc/8.3.0/include:1,
+	BASH_ENV=/opt/ohpc/admin/lmod/lmod/init/bash,
+	MATHEMATICA_HOME=/opt/mathematica,LOGNAME=roarj,
+	CONDA_PYTHON_EXE=/home/des01/zacarias/roarj/miniforge3/bin/python,
+	LESS=-R,SSH_CONNECTION=143.106.6.52 38822 143.106.6.58 22,
+	XDG_DATA_DIRS=/home/des01/zacarias/roarj/.local/share/flatpak/exports/
+	share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share,
+	LESS_TERMCAP_so=[30;43m,COREPACK_ENABLE_AUTO_PIN=0,
+	MODULESHOME=/opt/ohpc/admin/lmod/lmod,
+	__LMOD_REF_COUNT_LIBRARY_PATH=/opt/ohpc/pub/compiler/intel/composer_xe
+	_2015.6.233/compiler/lib/intel64:2;/opt/ohpc/pub/compiler/intel/compose
+	r_xe_2015.6.233/ipp/../compiler/lib/intel64:1;/opt/ohpc/pub/compiler/in
+	tel/composer_xe_2015.6.233/ipp/lib/intel64:1;/opt/ohpc/pub/compiler/int
+	el/composer_xe_2015.6.233/mkl/lib/intel64:1;/opt/ohpc/pub/compiler/inte
+	l/composer_xe_2015.6.233/tbb/lib/intel64/gcc4.4:1,
+	LESSOPEN=||/usr/bin/lesspipe.sh %s,LMOD_SETTARG_FULL_SUPPORT=no,
+	__LMOD_REF_COUNT_LD_LIBRARY_PATH=/opt/ohpc/pub/compiler/intel/compiler
+	s_and_libraries_2016.1.150/linux/mpi/mic/lib:2;/home/sw/masternode/inte
+	l/2015/install/mpi/compilers_and_libraries_2016.1.150/linux/mpi/intel64
+	/lib:1;/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/compiler/lib
+	/intel64:2;/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/mpirt/li
+	b/intel64:1;/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/ipp/../
+	compiler/lib/intel64:1;/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.
+	233/ipp/lib/intel64:1;/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.2
+	33/ipp/tools/intel64/perfsys:1;/opt/ohpc/pub/compiler/intel/composer_xe
+	_2015.6.233/mkl/lib/intel64:1;/opt/ohpc/pub/compiler/intel/composer_xe_
+	2015.6.233/tbb/lib/intel64/gcc4.4:1;/opt/ohpc/pub/compiler/intel/compos
+	er_xe_2015.6.233/debugger/libipt/intel64/lib:1;/opt/ohpc/pub/compiler/i
+	ntel/compilers_and_libraries_2016.1.150/linux/mpi/intel64/lib:1;/opt/oh
+	pc/pub/mpi/openmpi3-gnu8/3.1.4/lib:1;/opt/ohpc/pub/compiler/gcc/8.3.0/l
+	ib64:1,
+	PKG_CONFIG_PATH=/opt/ohpc/pub/mpi/openmpi3-gnu8/3.1.4/lib/pkgconfig,
+	CONDA_DEFAULT_ENV=base,
+	CLAUDE_CODE_SESSION_ID=b03429f5-d15a-4330-a4d9-6bf774eff297,
+	LMOD_FULL_SETTARG_SUPPORT=no,LMOD_FAMILY_COMPILER=gnu8,
+	INFOPATH=/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/debugger/
+	gdb/intel64/share/info:/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.
+	233/debugger/gdb/intel64_mic/share/info,
+	XDG_RUNTIME_DIR=/run/user/1010076,
+	__LMOD_REF_COUNT_PKG_CONFIG_PATH=/opt/ohpc/pub/mpi/openmpi3-gnu8/3.1.4
+	/lib/pkgconfig:1,
+	__LMOD_REF_COUNT_INTEL_LICENSE_FILE=/opt/ohpc/pub/compiler/intel/compo
+	ser_xe_2015.6.233/licenses:1;/opt/intel/licenses:1;/root/intel/licenses
+	:1,QT_PLUGIN_PATH=/usr/lib64/kde4/plugins:/usr/lib/kde4/plugins,
+	LMOD_DIR=/opt/ohpc/admin/lmod/lmod/libexec,
+	INCLUDE=/opt/ohpc/pub/compiler/gcc/8.3.0/include,
+	__LMOD_REF_COUNT_MANPATH=/opt/ohpc/pub/compiler/intel/composer_xe_2015
+	.6.233/man/en_US:2;/opt/ohpc/pub/compiler/intel/composer_xe_2015.6.233/
+	debugger/gdb/intel64/share/man:1;/opt/ohpc/pub/compiler/intel/composer_
+	xe_2015.6.233/debugger/gdb/intel64_mic/share/man:1;/opt/ohpc/pub/compil
+	er/intel/compilers_and_libraries_2016.1.150/linux/mpi/man:1;/opt/xcat/s
+	hare/man:1;/opt/ohpc/pub/mpi/openmpi3-gnu8/3.1.4/share/man:1;/opt/ohpc/
+	pub/compiler/gcc/8.3.0/share/man:1;/opt/ohpc/pub/utils/autotools/share/
+	man:1;/usr/local/share/man:1;/usr/share/man/overrides:1;/usr/share/man/
+	en:1;/usr/share/man:1;/opt/pbs/share/man:1,CLAUDECODE=1,
+	CLAUDE_CODE_MESSAGING_SOCKET=/run/user/1010076/cc-socks/308933.sock,
+	GUESTFISH_RESTORE=\\e[0m,LMOD_COLORIZE=no,LMOD_FAMILY_MPI=openmpi3,
+	I_MPI_ROOT=/opt/ohpc/pub/compiler/intel/compilers_and_libraries_2016.1
+	.150/linux/mpi,
+	__LMOD_REF_COUNT_MIC_LD_LIBRARY_PATH=/opt/ohpc/pub/compiler/intel/comp
+	oser_xe_2015.6.233/mpirt/lib/mic:1;/opt/ohpc/pub/compiler/intel/compose
+	r_xe_2015.6.233/compiler/lib/mic:2;/opt/ohpc/pub/compiler/intel/compose
+	r_xe_2015.6.233/mkl/lib/mic:1;/opt/ohpc/pub/compiler/intel/composer_xe_
+	2015.6.233/tbb/lib/mic:1,LESS_TERMCAP_se=[0m,
+	BASH_FUNC_module()=() {  eval $($LMOD_CMD bash \"$@\") && eval $(${LMO
+	D_SETTARG_CMD:-:} -s sh)
+},
+	BASH_FUNC_ml()=() {  eval $($LMOD_DIR/ml_cmd \"$@\")
+},
+	_=/opt/pbs/bin/qsub,PBS_O_QUEUE=par40,PBS_O_HOST=bohr.cluster
+    comment = Job run at Tue Dec 15 at 03:20 on (node08:ncpus=40)
+    etime = Mon Dec 14 17:01:54 2026
+    run_count = 1
+    Submit_arguments = job_teste.pbs
+    project = _pbs_project_default
+
