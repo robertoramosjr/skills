@@ -35,7 +35,7 @@
 1. **Unreachable cluster** (SSH timeout, password, VPN): never turn its jobs into "ended". Emit `inacessivel` (once per 6 h per cluster) and keep the last known state. → test in Task 6.
 2. **Job left the queue and `sacct`/`qstat -x` no longer knows it** (purged history): state `desconhecido`, event for the round to validate by text. Never assume success. → tests in Tasks 1 and 6.
 3. **`COMPLETED` with an unconverged output** (TM `ended abnormally`, VASP without `reached required accuracy`, CP2K `SCF run NOT converged`): `fim` event with `criterio_ok=false`, never chain. → test in Task 3 (`criterio_ok`).
-4. **Concurrency:** the monitor triggers an event while a round is running, or two ticks overlap. `flock` in `~/.local/state/orquestrador/lock`; the event waits for the lock instead of running in parallel; events are consumed by id (no double processing). → test in Task 6.
+4. **Concurrency:** the monitor triggers an event while a round is running, or two ticks overlap. two locks: `lock.monitor` (ticks never overlap) and `lock.claude` (an event waits for the round); the monitor never waits for Claude; events are consumed by id (no double processing). → test in Task 6.
 5. **Cancel outside the registry** (jobid from another project, from another cluster, `vigiar=null`): `orq cancel` refuses with exit 2 and does not call `scancel`/`qdel`. → test in Task 5.
 
 ---
@@ -228,7 +228,7 @@
   - When there are new events, calls `disparar()` = `systemctl --user start --no-block orq-evento.service`.
   - At the end, `curl -fsS -m 10 $HC_PING_URL` (also when a cluster is unreachable; only a monitor crash leaves the dead-man without a ping).
   - `saude.nivel == "suspeito"` produces an event only when it repeats in 2 consecutive ticks; `ruim` produces one immediately.
-  - Takes `flock` on `lock` (non-blocking): busy → skip the tick (exit 0).
+  - Takes `flock` on `lock.monitor` (non-blocking; never `lock.claude`): busy → skip the tick (exit 0). The monitor never waits for Claude, so health stays watched during long rounds.
 
 - [ ] **Step 1: tests:**
   ```python
@@ -240,8 +240,9 @@
   def test_fim_dispara_uma_vez(): tick(T); tick(T+1200); assert linhas(eventos) == 1 and disparos == 1
   def test_ruim_imediato_suspeito_2x(): ...
   def test_lock_ocupado_pula():               # Review Focus 4
-      with flock_tomado("lock.monitor"): assert tick(T, R, d) == []
-      with flock_tomado("lock.claude"): assert tick(T, R, d) != [] or R.chamadas  # ronda rodando não bloqueia o monitor and R.chamadas == []
+      with flock_tomado("lock.monitor"): assert tick(T, R, d) == [] and R.chamadas == []
+  def test_ronda_rodando_nao_bloqueia_monitor():
+      with flock_tomado("lock.claude"): tick(T, R, d); assert R.chamadas != []
   ```
 - [ ] **Step 2:** FAIL → **Step 3:** implement (`main()` reads `~/.config/orquestrador/env`) → **Step 4:** PASS.
 - [ ] **Step 5:** commit.
@@ -285,7 +286,7 @@
 **Interfaces:**
 - Consumes: `orq` (Task 5), `notificar` (Task 7), the skills `vasp-pipeline`, `turbomole-pipeline`, `cp2k-pipeline`, `crystal-pipeline` and `cofre-sync`.
 - Produces: `run_claude.sh <ronda|evento|relatorio>`:
-  1. `flock ~/.local/state/orquestrador/lock` (blocking, 30 min max: an event waits for the round);
+  1. `flock ~/.local/state/orquestrador/lock.claude` (blocking, 30 min max: an event waits for the round);
   2. `source ~/.config/orquestrador/env`;
   3. `git -C ~/cofre pull --rebase -q && git -C ~/skills pull --rebase -q`; conflict → `notificar("conflito git", urgente)` and exit 1;
   4. `claude -p "$(cat prompts/comum.md prompts/$modo.md)" --model sonnet --output-format json --allowedTools "Bash(ssh *)" "Bash(rsync *)" "Bash(orq *)" "Bash(python3 ~/skills/*)" "Bash(python3 ~/cofre/tools/*)" "Bash(bash ~/cofre/tools/budget.sh)" "Bash(git -C ~/cofre *)" "Bash(git -C ~/skills *)" Read Edit Write Grep Glob Skill PushNotification`;
