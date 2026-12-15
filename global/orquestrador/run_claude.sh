@@ -11,11 +11,11 @@ mkdir -p "$E/logs"
 export PATH=$D/bin:${ORQ_PATH_EXTRA:+$ORQ_PATH_EXTRA:}$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin
 COFRE=${ORQ_COFRE:-$HOME/cofre}
 [ -f "$HOME/.config/orquestrador/env" ] && { set -a; . "$HOME/.config/orquestrador/env"; set +a; }
-avisa() { python3 "$D/notificar.py" enviar "$1" ${2:---urgente} >/dev/null 2>&1; }   # 2º arg "" = não urgente
+avisa() { python3 "$D/notificar.py" enviar "$1" ${2---urgente} >/dev/null 2>&1; }   # 2º arg "" = não urgente
 emcurso() { local g="$1/.git"; [ -e "$g/rebase-merge" ] || [ -e "$g/rebase-apply" ] || [ -e "$g/MERGE_HEAD" ]; }
 
 exec 9>"$E/lock.claude"
-flock -w 1800 9 || { avisa "orq $modo: lock.claude ocupado há 30 min; rodada pulada" ""; exit 0; }
+flock -w 1800 9 || { avisa "orq $modo: lock.claude ocupado há 30 min; rodada pulada" "--tipo rotina"; exit 0; }
 
 orq lider --minutos 75 >/dev/null || exit 0   # hub duplo: só o líder roda (cobre Haiku 25 min + Sonnet 40 min)
 

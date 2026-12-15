@@ -39,6 +39,7 @@ case "${1:-}" in
     elif [ -n "$(find "$E" -maxdepth 1 -name push.queue -size +0 -mmin +10 2>/dev/null)" ]; then
       python3 "$D/notificar.py" cutucar
     fi
+    python3 "$D/notificar.py" varrer >/dev/null 2>&1
     exec python3 "$D/monitor.py" ;;
   ronda|relatorio|evento) exec bash "$D/run_claude.sh" "$1" ;;
   rc) rc_sessao "${2:-}" ;;
