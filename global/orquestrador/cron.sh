@@ -32,13 +32,7 @@ rc_sessao() {   # sessão residente com Remote Control: drena push.queue → pus
 
 case "${1:-}" in
   monitor)
-    rc_sessao
-    # reinício a cada 12 h (zera o contexto da sessão) + fallback: fila parada >10 min → cutuca de novo
-    if [ -z "$(find "$E" -maxdepth 1 -name rc.reinicio -mmin -720 2>/dev/null)" ]; then
-      rc_sessao reiniciar; touch "$E/rc.reinicio"
-    elif [ -n "$(find "$E" -maxdepth 1 -name push.queue -size +0 -mmin +10 2>/dev/null)" ]; then
-      python3 "$D/notificar.py" cutucar
-    fi
+    # relé orq-rc aposentado (2026-12-15): avisos urgentes abrem sessão orq-av-* (notificar.py); reserva manual: `cron.sh rc`
     python3 "$D/notificar.py" varrer >/dev/null 2>&1
     exec python3 "$D/monitor.py" ;;
   ronda|relatorio|evento) exec bash "$D/run_claude.sh" "$1" ;;

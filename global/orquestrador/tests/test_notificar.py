@@ -95,6 +95,10 @@ class TestLog(Base2):
 
 
 class TestNotificar(Base2):
+    def setUp(self):
+        super().setUp()
+        os.environ["ORQ_AVISO_URGENTE"] = "rele"
+
     def test_nao_urgente_so_log(self):
         out, r = self.nt("job 1 fechou")
         self.assertEqual(out, "log")
@@ -220,6 +224,13 @@ class TestSessao(Base2):
         self.assertIn("jobid: 367330", p)
         self.assertNotIn("{aviso}", p)
 
+    def test_padrao_e_sessao(self):
+        del os.environ["ORQ_AVISO_URGENTE"]
+        r = Rs()
+        out, _ = self.nt("a", True, r=r)
+        self.assertEqual(out, "log+sessao")
+        self.assertIn("orq-av-", r.argvs[0][4])
+
     def test_dry_urgente_sessao(self):
         os.environ["ORQ_DRY"] = "1"
         out, r = self.nt("a", True, r=Rs())
@@ -279,6 +290,10 @@ class TestEnfileirar(Base):
 
 
 class TestDrenar(Base2):
+    def setUp(self):
+        super().setUp()
+        os.environ["ORQ_AVISO_URGENTE"] = "rele"
+
     def test_drenar_imprime_e_esvazia(self):
         self.nt("um", True)
         self.nt("dois", True)

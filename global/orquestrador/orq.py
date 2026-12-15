@@ -709,9 +709,13 @@ def cmd_doctor(a, cfg, runner):
     logs = sorted(glob.glob(os.path.join(cfg["estado"], "logs", "*-ronda.ok")))
     if not logs or time.time() - os.path.getmtime(logs[-1]) > 12 * 3600:
         probs.append("nenhuma ronda bem-sucedida há > 12 h")
-    r = runner(["tmux", "-L", "orq", "has-session", "-t", "orq-rc"], capture_output=True, text=True)
+    r = runner(["tmux", "-V"], capture_output=True, text=True)
     if r.returncode != 0:
-        probs.append("sessão de push (tmux orq-rc, Remote Control) parada → avisos só por e-mail")
+        probs.append("tmux ausente: sessões de aviso (orq-av) não sobem → avisos só por e-mail")
+    if cfg.get("hub") != "access":
+        r = runner(["systemd-run", "--version"], capture_output=True, text=True)
+        if r.returncode != 0:
+            probs.append("systemd-run ausente: sessões de aviso (orq-av) não sobem no PC")
     for p in probs:
         print("FALHA " + p)
     if not probs:

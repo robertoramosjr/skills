@@ -222,10 +222,11 @@ class TestLegendaNaoDuplica(to.Base):
 
 
 class TestDoctorSocketOrq(to.Base):
-    def test_doctor_procura_orq_rc_no_socket_proprio(self):
+    def test_doctor_checa_tmux_e_nao_exige_orq_rc(self):
         r = to.RunnerFake()
         self.main(["doctor"], r)
-        self.assertTrue(r.chamou("tmux -L orq has-session -t orq-rc"))
+        self.assertTrue(r.chamou("tmux -V"))
+        self.assertFalse(r.chamou("has-session -t orq-rc"))
 
 
 class TestShMutacaoDeFila(to.Base):

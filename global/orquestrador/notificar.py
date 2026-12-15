@@ -179,7 +179,7 @@ def notificar(texto, urgente=False, tipo=None, dados=None, runner=subprocess.run
     canais = ["log"] if registrar(texto, tipo, urgente, dados, cofre, agora) else []
     if not urgente:
         return "+".join(canais) or "falhou"
-    modo = os.environ.get("ORQ_AVISO_URGENTE", "rele")
+    modo = os.environ.get("ORQ_AVISO_URGENTE", "sessao")
     dry = os.environ.get("ORQ_DRY") == "1"
     if modo == "sessao":
         if dry:

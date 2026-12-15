@@ -17,13 +17,17 @@ Etapa: `id` · `descricao` · `dir` · `criterio_ok: [{"arquivo": rel. ao dir, "
 ## Hub duplo
 PC seg–sex 08:30–17:00, access fora; quem age: `orq lider` (concessão em `~/.local/state/orquestrador/lease.json` NA access). Ações: `~/cofre/04_Archive/orq/acoes-AAAA-MM.log`.
 
-## Push (Task 7, spike 2026-12-15 → caminho B)
-- `claude -p` não envia push: "Mobile push not sent (Remote Control inactive)".
-- `notificar.py enviar "txt" [--urgente]` → `push.queue` (+ e-mail pela access se urgente ou orq-rc parado).
-- Sessão residente `orq-rc` (`tmux -L orq` + `claude --remote-control orquestrador-<hub>`; no PC unidade `orq-rc.service` Type=forking `Restart=on-failure`, reinício a cada 12 h, `rc.reinicio`) SEM `/loop` (token só quando há aviso): `notificar.py enviar` enfileira e cutuca por `tmux send-keys DRENAR` → `notificar.py drenar` → PushNotification por linha. Fallback: o monitor (20 min) recutuca se `push.queue` ficar >10 min parada. Também é o canal de conversa do usuário pelo app.
+## Avisos (design `docs/2026-12-15-avisos-design.md`, implementado 2026-12-15)
+- Todo aviso vai ao log JSONL `~/cofre/04_Archive/orq/avisos-AAAA-MM.jsonl` (compartilhado pelos 2 hubs via `orq sincronizar`; `.gitattributes` com `merge=union`). Campos: `ts, hub, tipo, urgente, texto(≤2000), projeto, cluster, jobid, arquivo`. `tipo` ∈ rotina|submetida|debug|paper|problema|relatorio. Ler: `notificar.py avisos --horas 24` (o relatório das 10h consolida).
+- `notificar.py enviar "txt" [--urgente] [--tipo T] [--projeto --cluster --jobid --arquivo]`. SEM `--urgente` → só log (nunca push). `--urgente` (decisão do usuário, ajuste no plano, falha não resolvida, conflito git, `orq doctor` ruim, `inacessivel`, relatório pronto) → sessão nova `orq-av-AAAAMMDD-HHMMSS-xxxx`.
+- Sessão `orq-av-*`: um servidor tmux por sessão (`tmux -L <nome>`); no PC nasce por `systemd-run --user --unit <nome>` com `--setenv` (PATH, ORQ_*), na access por `setsid` com `env`. `claude --remote-control "orq: <resumo>" --model haiku` em `~/cofre`, sem `CLAUDE_CODE_OAUTH_TOKEN`; prompt em `prompts/aviso.md`; permissões só de leitura + `PushNotification` (`ALLOW_AV`); ação em job só a pedido do usuário via `orq submit|cancel`. Falha ao subir → e-mail da access.
+- Ceifador (`notificar.py varrer`, chamado pelo monitor a cada 20 min): mata `orq-av-*` com > 12 h e apaga socket órfão. **Limite:** `session_activity` do tmux só avança com entrada no terminal, não com mensagens do app; na prática a vida é 12 h desde a criação.
+- `ORQ_AVISO_URGENTE=sessao` (padrão) | `rele` (reserva: fila `push.queue` + sessão `orq-rc` acordada por `tmux send-keys DRENAR`; `cron.sh rc` sobe à mão; o serviço `orq-rc` não é mais habilitado).
+- Resultado do spike (2026-12-15): sessão criada por tmux/`systemd-run` (PC) e `setsid` (access) sobe logada sem o token e sem diálogo; push chegou ao celular e abriu a sessão certa; várias sessões coexistem; `orq status` roda dentro delas; matar o servidor de uma não derruba outra; restart do `orq-rc.service` não derruba `orq-av-*`. Armadilha: com a TUI "ativa" (prompt inicial recém-passado) a ferramenta responde "Not sent because you're active in this terminal" mas o push chegou; com terminal ocioso diz "Terminal and mobile notification sent". O `aviso.md` manda tentar de novo após `sleep 60`.
 
-## Modelos por fase (decisão do usuário, 2026-12-15)
+## Modelos por fase (decisão do usuário, 2026-12-15; debug autônomo sem aval, mesma data)
 - **Fase 1 — verificação, ronda, evento, relatório: Haiku.** Lê saídas, fecha `desconhecido`, registra, relata, avisa. Bloqueados: `orq submit|cancel|put|mover|novo` e edição em `~/skills`. O que exige ação vira `orq montar <projeto> <codigo> "tarefa" [--cancelar c:jobid]` → `00_State/orq_montagem.jsonl`.
+- **Debug autônomo:** correção técnica no mesmo nível de teoria e custo ≤ 1,5× segue sem aval do usuário e vira item em "Debug (estudo)" do relatório; funcional/base/cutoff/malha k/material, custo > 1,5× ou `decisao_usuario` vão ao usuário (push). Regras duras (`gate.py`) intocadas.
 - **Fase 2 — montagem de inputs, correção, submit/cancel: Sonnet com advisor Opus** (`--settings '{"advisorModel":"opus"}'`; advisor antes de cada submit/cancel). Roda no mesmo `run_claude.sh`, logo após a fase 1, só se houver montagem pendente (sobras de rodada anterior incluídas).
 
 ## Armadilhas (verificadas no go-live, 2026-12-15)

@@ -38,3 +38,6 @@ Confirmar com uma sessão descartável: (a) `PushNotification` funciona logo na 
 
 ## Fora de escopo
 Responder push por outro canal; mudar o gate duro; reescrever monitor.py.
+
+## Resultado do spike (2026-12-15) e status
+PC (spike1–3) e access (spike4): (a) push chega ao celular (texto "Not sent... active in this terminal" nas sessões recém-criadas não é confiável; ocioso diz "sent"); (b) tocar abre a sessão certa (confirmado pelo usuário em spike1/2); (c) várias sessões + `orq-rc` coexistem; (d) sem token sobe logada; (e) sobrevive à unidade criadora e ao restart do `orq-rc.service`; (e2) matar o servidor de uma não derruba outra (o processo `claude` fica em scope `tmux-spawn-*`, não na unidade); (f) sem diálogo bloqueante; (g) `session_activity` não avança com atividade do app → vida efetiva 12 h desde a criação; (h) `orq status` roda dentro da sessão (PC e access). **Decisão: 4A** (sessão por aviso é o padrão; modo `rele` mantido como reserva comutável). Status: implementado.
