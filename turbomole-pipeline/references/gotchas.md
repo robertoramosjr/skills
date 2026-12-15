@@ -226,3 +226,9 @@ Conteúdo: [define](#define-e-input) · [Funcionais/TD-DFT](#funcionais-e-propri
 - **r2SCAN-3c usa def2-mTZVPP** (não def2-mTZVP, que é a base do B97-3c; corrige `conformer-funnel.md` passo 3).
 - **`define` GRAVE: a carga pode ser engolida (2026-12-14, TM 8.0.1).** Depois de `eht` vem "DO YOU WANT THE DEFAULT PARAMETERS FOR THE EXTENDED HUECKEL?" e só DEPOIS "ENTER THE MOLECULAR CHARGE". Enviar a carga logo após `eht` (ou `eht`, `-1`) deixa a carga em 0 e a espécie carregada sai NEUTRA, sem erro. Sequência certa: `eht`, `y` (ou vazio), carga. **Sempre conferir nº de elétrons ocupados no `control` = ΣZ − carga** (`check_electrons` em `setup_reaction_template.py`). `setup_metal_complex_template.py` e `setup_gw_bse_template.py` ainda têm a sequência antiga: conferir antes de usar com carga ≠ 0.
   - Hipótese não verificada para esse scan: `$optimize cartesian on` / `internal off` faz o vínculo em internas (`f` no `$intdef`) ser ignorado; testar com internas redundantes.
+
+## dscf/ridft imprimem "all done" mesmo sem convergir (2026-12-15)
+ROHF (`$open shells type=1`) oscilou 1500 iterações e o `dscf` ainda terminou com `dscf : all done`; o `ccsdf12` seguinte falhou com `faulty orbitals:$scfmo` (cabeçalho `$scfmo scfdump=` em vez de `scfconv=`). Validar SCF também por ausência de `did not converge|cannot be satisfied`. Camada aberta: `$scforbitalshift closedshell=1.0` + `$scfdamp start=5 step=0.05 min=0.5` (manual §6.1, l.4621) converge em minutos. `ccsdf12` aceita referência ROHF (manual l.7748).
+
+## aoforce com $senex dá Hessiana errada (2026-12-15)
+LH⁻ PBE0/def2-TZVP: RI-K e troca exata dão -233/108/140 cm⁻¹; senex dá 151/175/271. Funcionais sem RI-K (HSE06, ωB97X-D, ωB97M-V) usam senex no aoforce: não confiar nas frequências sem checar contra troca exata.
