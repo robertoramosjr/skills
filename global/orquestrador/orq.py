@@ -11,6 +11,7 @@
   orq novo <codigo> <material> <cluster> [--vigiar V]
   orq lider [--minutos N]   (exit 0 = este hub age agora; hub duplo PC/access)
   orq eventos [--pendentes] [--consumir ID ...]
+  orq sincronizar "msg" [--tudo]   (commit+push do cofre com trava; única via de git p/ o headless)
   orq status [--render]
   orq doctor
 Exit: 0 ok · 1 erro · 2 recusado por regra. ORQ_DRY=1: submit/cancel só imprimem.
@@ -36,7 +37,54 @@ import registro  # noqa: E402
 
 EMAIL = "robeerto.aguiar.ramos@gmail.com"
 REMOTO = os.environ.get("ORQ_REMOTO", "~/skills/global/orquestrador")
-PROIBIDO_SH = re.compile(r"\b(scancel|qdel|sbatch|qsub)\b|\brm\s+-[a-zA-Z]*[rR]")
+PROIBIDO_SH = re.compile(r"\b(scancel|qdel|sbatch|qsub)\b")
+DIR_OK = re.compile(r"^(~/|/)[A-Za-z0-9_./+-]+$")     # sem espaço/;/$/`: vai para o shell remoto
+SCRIPT_OK = re.compile(r"^[A-Za-z0-9_.+-]+$")
+JOBID_OK = re.compile(r"^\d+(_\d+)?$")
+ATIVOS_SLURM = ("PENDING", "RUNNING", "REQUEUED", "SUSPENDED", "CONFIGURING", "COMPLETING")
+
+
+class Ocupado(Exception):
+    pass
+
+
+class trava(object):
+    """flock com espera (cfg['trava_s'], padrão 60 s) num arquivo do estado do hub."""
+
+    def __init__(self, cfg, nome):
+        self.p = os.path.join(cfg["estado"], nome)
+        self.espera = cfg.get("trava_s", 60)
+
+    def __enter__(self):
+        import fcntl
+        os.makedirs(os.path.dirname(self.p), exist_ok=True)
+        self.fh = open(self.p, "w")
+        fim = time.time() + self.espera
+        while True:
+            try:
+                fcntl.flock(self.fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return self
+            except OSError:
+                if time.time() >= fim:
+                    self.fh.close()
+                    raise Ocupado(self.p)
+                time.sleep(0.2)
+
+    def __exit__(self, *exc):
+        self.fh.close()
+
+
+def q(caminho):
+    """Cita para o shell remoto preservando a expansão de ~/."""
+    if caminho.startswith("~/"):
+        return "~/" + shlex.quote(caminho[2:])
+    return shlex.quote(caminho)
+
+
+def _rebase_em_curso(repo):
+    g = os.path.join(repo, ".git")
+    return any(os.path.exists(os.path.join(g, x))
+               for x in ("rebase-merge", "rebase-apply", "MERGE_HEAD"))
 
 
 def cfg_padrao():
@@ -70,30 +118,49 @@ def ler_acoes(cfg):
     return open(p).read() if os.path.exists(p) else ""
 
 
-def sincronizar_cofre(cfg, msg, runner=subprocess.run):
-    """Commit+push de registro, planos e ações: o outro hub assume sem estado velho."""
+def sincronizar_cofre(cfg, msg, runner=subprocess.run, tudo=False):
+    """Commit+push de registro, eventos, planos e ações (o outro hub assume sem estado velho).
+    Serializado por lock.git; nunca mexe em rebase/merge do usuário; pull falho → não commita."""
     if not cfg.get("git"):
         return True
-    g = ["git", "-C", cfg["cofre"]]
+    repo = cfg["cofre"]
+    if _rebase_em_curso(repo):
+        print("AVISO: rebase/merge em curso em %s (do usuário?); não sincronizei" % repo)
+        return False
+    g = ["git", "-C", repo]
     kw = {"capture_output": True, "text": True, "timeout": 120}
     try:
-        runner(g + ["pull", "--rebase", "--autostash", "-q"], **kw)
-        runner(g + ["add", "-A", "--", "00_State/jobs.json", "00_State/orq_eventos.jsonl",
-                       "02_Memory", "04_Archive/orq"], **kw)
-        if runner(g + ["diff", "--cached", "--quiet"], **kw).returncode == 0:
+        with trava(cfg, "lock.git"):
+            r = runner(g + ["pull", "--rebase", "--autostash", "-q"], **kw)
+            if r.returncode != 0:
+                if _rebase_em_curso(repo):
+                    runner(g + ["rebase", "--abort"], **kw)
+                print("AVISO: pull do cofre falhou; não commitei (%s)" % (r.stdout or "")[-120:])
+                return False
+            alvo = ["-A"] if tudo else ["-A", "--", "00_State/jobs.json",
+                                        "00_State/orq_eventos.jsonl", "02_Memory", "04_Archive/orq"]
+            runner(g + ["add"] + alvo, **kw)
+            if runner(g + ["diff", "--cached", "--quiet"], **kw).returncode == 0:
+                return True
+            runner(g + ["commit", "-q", "-m", msg], **kw)
+            if runner(g + ["push", "-q"], **kw).returncode != 0:
+                print("AVISO: push do cofre falhou; vai no próximo sincronizar")
+                return False
             return True
-        runner(g + ["commit", "-q", "-m", msg], **kw)
-        return runner(g + ["push", "-q"], **kw).returncode == 0
-    except subprocess.TimeoutExpired:
-        print("AVISO: git do cofre não respondeu; sincronizar na próxima")
+    except (subprocess.TimeoutExpired, Ocupado):
+        print("AVISO: git do cofre ocupado/lento; sincronizar na próxima")
         return False
 
 
 def _workdirs_ativos(cluster, runner):
-    """{workdir real: jobid} dos jobs ativos do usuário no cluster."""
+    """{workdir: jobid} dos jobs ATUALMENTE ativos do usuário. Consulta falha → SchedIndisponivel
+    (o submit então recusa: sem saber, não submete)."""
     if clusters.CLUSTERS[cluster]["sched"] == "pbs":
-        _, txt = _rodar(cluster, "qstat -f $(qstat -u %s | awk '/^[0-9]/{print $1}') 2>/dev/null"
-                        " # PBS_O_WORKDIR" % clusters.CLUSTERS[cluster]["user"], runner)
+        rc, txt = _rodar(cluster, "ids=$(qstat -u %s | awk '/^[0-9]/{print $1}') || exit 3; "
+                         "[ -z \"$ids\" ] || qstat -f $ids # PBS_O_WORKDIR"
+                         % clusters.CLUSTERS[cluster]["user"], runner)
+        if rc != 0 and "Unknown Job" not in txt:
+            raise clusters.SchedIndisponivel("%s: qstat rc=%d" % (cluster, rc))
         txt = txt.replace("\n\t", "")
         d, atual = {}, None
         for ln in txt.splitlines():
@@ -102,15 +169,17 @@ def _workdirs_ativos(cluster, runner):
                 atual = m.group(1).split(".")[0]
             m = re.search(r"PBS_O_WORKDIR=([^,\s]+)", ln)
             if m and atual:
-                d[m.group(1)] = atual
+                d[m.group(1).rstrip("/")] = atual
         return d
-    _, txt = _rodar(cluster, "sacct -n -P -X -u $USER -s PD,R,RQ,S -S now-30days "
-                    "-o JobID,WorkDir 2>/dev/null", runner)
+    rc, txt = _rodar(cluster, "sacct -n -P -X -u $USER -s PD,R,RQ,S -S now-30days "
+                     "-o JobID,State,WorkDir", runner)
+    if rc != 0:
+        raise clusters.SchedIndisponivel("%s: sacct rc=%d" % (cluster, rc))
     d = {}
     for ln in txt.splitlines():
         partes = ln.strip().split("|")
-        if len(partes) == 2 and partes[1]:
-            d[partes[1].rstrip("/")] = partes[0]
+        if len(partes) == 3 and partes[2] and partes[1].split()[0] in ATIVOS_SLURM:
+            d[partes[2].rstrip("/")] = partes[0]
     return d
 
 
@@ -147,28 +216,44 @@ def _pos_check(cluster, jobid, runner):
 def cmd_submit(a, cfg, runner):
     c = a.cluster
     cc = clusters.CLUSTERS[c]
+    if not DIR_OK.match(a.dir) or not SCRIPT_OK.match(a.script) or \
+            (a.depende and not JOBID_OK.match(a.depende)) or \
+            (a.saida and not SCRIPT_OK.match(a.saida.replace("/", "_"))):
+        print("RECUSADO: dir/script/depende/saida com caractere não permitido")
+        return 2
+    agora = _agora()
+    job = {"jobid": "0", "cluster": c, "projeto": a.projeto, "codigo": a.codigo,
+           "etapa": a.etapa, "dir": a.dir, "saida": a.saida or "", "vigiar": a.vigiar,
+           "estado": "fila", "submetido": agora, "atualizado": agora}
+    erros = registro.validar_job(job)
+    if erros:
+        print("RECUSADO: %s" % "; ".join(erros))
+        return 2
     _rodar(c, "git -C ~/skills pull -q 2>&1 | tail -1", runner)
     plano = _plano_ou_none(a.codigo, a.projeto, cfg)
     legado = " --legado" if plano and plano.get("pasta_legada") else ""
-    script = "%s/%s" % (a.dir.rstrip("/"), a.script)
     rc, out = _rodar(c, "%s %s/gate.py --cluster %s --script %s --dir %s%s" % (
-        cc["py"], REMOTO, c, script, a.dir, legado), runner)
+        cc["py"], REMOTO, c, q(a.dir.rstrip("/") + "/" + a.script), q(a.dir), legado), runner)
     if rc != 0:
         print("GATE REPROVOU:\n" + out.strip())
         return 2
-    _, real = _rodar(c, "cd %s && pwd -P" % a.dir, runner)
-    real = real.strip().splitlines()[-1].rstrip("/") if real.strip() else ""
-    if real:
-        ativo = _workdirs_ativos(c, runner).get(real)
-        if ativo:
-            print("RECUSADO: job ativo %s já usa %s (submissão duplicada?)" % (ativo, real))
+    _, real = _rodar(c, "cd %s && pwd && pwd -P" % q(a.dir), runner)
+    caminhos = {x.strip().rstrip("/") for x in real.splitlines() if x.strip().startswith("/")}
+    try:
+        ativos = _workdirs_ativos(c, runner)
+    except clusters.SchedIndisponivel as e:
+        print("ERRO: não consegui listar jobs ativos (%s); não submeto às cegas" % e)
+        return 1
+    for p in caminhos:
+        if p in ativos:
+            print("RECUSADO: job ativo %s já usa %s (submissão duplicada?)" % (ativos[p], p))
             return 2
     if cc["sched"] == "pbs":
         dep = " -W depend=afterany:%s" % a.depende if a.depende else ""
-        cmd = "cd %s && qsub%s %s" % (a.dir, dep, a.script)
+        cmd = "cd %s && qsub%s %s" % (q(a.dir), dep, a.script)
     else:
         dep = " --dependency=afterany:%s" % a.depende if a.depende else ""
-        cmd = "cd %s && sbatch%s %s" % (a.dir, dep, a.script)
+        cmd = "cd %s && sbatch%s %s" % (q(a.dir), dep, a.script)
     if cfg["dry"]:
         print("DRY %s: %s" % (c, cmd))
         return 0
@@ -178,24 +263,32 @@ def cmd_submit(a, cfg, runner):
         print("ERRO submit: %s" % out.strip())
         return 1
     jobid = m.group(1)
-    falhas = _pos_check(c, jobid, runner)
+    job["jobid"] = jobid                     # registra JÁ: nada submetido fica fora do registro
+    jobs = registro.carregar_jobs(cfg["jobs"])
+    jobs.append(job)
+    registro.salvar_jobs(jobs, cfg["jobs"])
+    _log(cfg, "SUBMIT %s:%s %s/%s %s" % (c, jobid, a.projeto, a.etapa, a.dir))
+    try:
+        falhas = _pos_check(c, jobid, runner)
+    except clusters.Inacessivel:
+        falhas = None
+        print("AVISO: pós-check de %s não confirmado (cluster inacessível)" % jobid)
     if falhas:
         _rodar(c, ("qdel %s" if cc["sched"] == "pbs" else "scancel %s") % jobid, runner)
+        jobs = registro.carregar_jobs(cfg["jobs"])
+        for j in jobs:
+            if j["jobid"] == jobid and j["cluster"] == c:
+                j["estado"], j["atualizado"] = "cancelado", _agora()
+        registro.salvar_jobs(jobs, cfg["jobs"])
         _log(cfg, "POS-CHECK cancelou %s:%s — %s" % (c, jobid, "; ".join(falhas)))
+        sincronizar_cofre(cfg, "orq pos-check cancelou %s:%s" % (c, jobid), runner)
         print("POS-CHECK REPROVOU %s (cancelado):\n%s" % (jobid, "\n".join(falhas)))
         return 2
-    jobs = registro.carregar_jobs(cfg["jobs"])
-    agora = _agora()
-    jobs.append({"jobid": jobid, "cluster": c, "projeto": a.projeto, "codigo": a.codigo,
-                 "etapa": a.etapa, "dir": a.dir, "saida": a.saida or "", "vigiar": a.vigiar,
-                 "estado": "fila", "submetido": agora, "atualizado": agora})
-    registro.salvar_jobs(jobs, cfg["jobs"])
     if plano:
         ids = [e["id"] for e in plano["etapas"]]
         if a.etapa in ids:
             plano["etapa_atual"] = a.etapa
             registro.salvar_plano(plano, raiz=cfg["cofre"])
-    _log(cfg, "SUBMIT %s:%s %s/%s %s" % (c, jobid, a.projeto, a.etapa, a.dir))
     sincronizar_cofre(cfg, "orq submit %s:%s %s/%s" % (c, jobid, a.projeto, a.etapa), runner)
     print(jobid)
     return 0
@@ -257,15 +350,30 @@ def cmd_put(a, cfg, runner):
     return 0 if r.returncode == 0 else 1
 
 
+def _rm_recursivo(cmd):
+    try:
+        toks = shlex.split(cmd.replace(";", " ; ").replace("&&", " && ").replace("|", " | "))
+    except ValueError:
+        return True
+    for i, t in enumerate(toks):
+        if os.path.basename(t) == "rm":
+            for f in toks[i + 1:]:
+                if f in (";", "&&", "|", "||"):
+                    break
+                if f == "--recursive" or (re.match(r"^-[a-zA-Z]+$", f) and re.search("[rR]", f)):
+                    return True
+    return False
+
+
 def cmd_sh(a, cfg, runner):
-    if PROIBIDO_SH.search(a.comando):
+    if PROIBIDO_SH.search(a.comando) or _rm_recursivo(a.comando):
         print("RECUSADO: use orq submit/cancel; 'rm -r' proibido")
         return 2
     if re.search(r"\bmv\b", a.comando):
         ativos = [j["dir"] for j in registro.carregar_jobs(cfg["jobs"])
                   if j["cluster"] == a.cluster and j["estado"] in ("fila", "rodando")]
-        if any(d.rstrip("/") in a.comando for d in ativos):
-            print("RECUSADO: mv em diretório com job ativo")
+        if any(os.path.basename(d.rstrip("/")) in a.comando for d in ativos):
+            print("RECUSADO: mv envolvendo diretório com job ativo")
             return 2
     _log(cfg, "SH %s: %s" % (a.cluster, a.comando))
     rc, out = _rodar(a.cluster, a.comando, runner, timeout=a.timeout)
@@ -275,8 +383,11 @@ def cmd_sh(a, cfg, runner):
 
 def cmd_criterio(a, cfg, runner):
     cc = clusters.CLUSTERS[a.cluster]
+    if not DIR_OK.match(a.dir):
+        print("RECUSADO: dir com caractere não permitido")
+        return 2
     rc, out = _rodar(a.cluster, "%s %s/remote_check.py criterio --dir %s --json %s" % (
-        cc["py"], REMOTO, a.dir, shlex.quote(a.json)), runner, timeout=180)
+        cc["py"], REMOTO, q(a.dir), shlex.quote(a.json)), runner, timeout=180)
     sys.stdout.write(out)
     try:
         return 0 if json.loads(out.strip().splitlines()[-1])["ok"] else 3
@@ -307,6 +418,9 @@ def cmd_mover(a, cfg, runner):
                                                          ", ".join(j["jobid"] for j in ativos)))
         return 2
     d = a.dir.strip("/")
+    if not re.match(r"^work_[a-z0-9]+/[A-Za-z0-9_.+-]+$", d):
+        print("RECUSADO: --dir deve ser work_<codigo>/<material>")
+        return 2
     relay = os.path.join(cfg["estado"], "relay", d)
     os.makedirs(relay, exist_ok=True)
     de, para = clusters.CLUSTERS[a.de]["ssh"], clusters.CLUSTERS[a.para]["ssh"]
@@ -413,21 +527,29 @@ def eventos_path(cfg):
 
 def cmd_eventos(a, cfg, runner):
     ev = eventos_path(cfg)
-    linhas = []
-    if os.path.exists(ev):
-        with open(ev) as fh:
-            linhas = [l for l in fh if l.strip()]
-    if a.consumir:
-        fora = set(a.consumir)
-        resto = [l for l in linhas if json.loads(l)["id"] not in fora]
-        with open(ev + ".tmp", "w") as fh:
-            fh.writelines(resto)
-        os.replace(ev + ".tmp", ev)
-        sincronizar_cofre(cfg, "orq eventos: %d consumido(s)" % (len(linhas) - len(resto)),
-                          runner)
-        return 0
-    sys.stdout.writelines(linhas)
+    try:
+        with trava(cfg, "lock.eventos"):      # mesma trava do append do monitor
+            linhas = []
+            if os.path.exists(ev):
+                with open(ev) as fh:
+                    linhas = [l for l in fh if l.strip()]
+            if not a.consumir:
+                sys.stdout.writelines(linhas)
+                return 0
+            fora = set(a.consumir)
+            resto = [l for l in linhas if json.loads(l)["id"] not in fora]
+            with open(ev + ".tmp", "w") as fh:
+                fh.writelines(resto)
+            os.replace(ev + ".tmp", ev)
+    except Ocupado:
+        print("ERRO: fila de eventos ocupada; tente de novo")
+        return 1
+    sincronizar_cofre(cfg, "orq eventos: %d consumido(s)" % (len(linhas) - len(resto)), runner)
     return 0
+
+
+def cmd_sincronizar(a, cfg, runner):
+    return 0 if sincronizar_cofre(cfg, a.mensagem, runner, tudo=a.tudo) else 1
 
 
 def cmd_status(a, cfg, runner):
@@ -490,7 +612,7 @@ def parser():
     for x in ("cluster", "dir", "script"):
         s.add_argument(x)
     s.add_argument("--projeto", required=True)
-    s.add_argument("--codigo", required=True)
+    s.add_argument("--codigo", required=True, choices=registro.CODIGOS)
     s.add_argument("--etapa", required=True)
     s.add_argument("--vigiar", choices=["metodo_novo", "material_novo"])
     s.add_argument("--depende")
@@ -530,6 +652,9 @@ def parser():
     s = sub.add_parser("eventos")
     s.add_argument("--pendentes", action="store_true")
     s.add_argument("--consumir", nargs="+")
+    s = sub.add_parser("sincronizar")
+    s.add_argument("mensagem")
+    s.add_argument("--tudo", action="store_true")
     s = sub.add_parser("status")
     s.add_argument("--render", action="store_true")
     sub.add_parser("doctor")
@@ -538,6 +663,7 @@ def parser():
 
 CMDS = {"submit": cmd_submit, "cancel": cmd_cancel, "ler": cmd_ler, "put": cmd_put,
         "sh": cmd_sh, "criterio": cmd_criterio, "mover": cmd_mover, "novo": cmd_novo, "lider": cmd_lider, "eventos": cmd_eventos,
+        "sincronizar": cmd_sincronizar,
         "status": cmd_status, "doctor": cmd_doctor}
 
 

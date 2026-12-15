@@ -30,8 +30,8 @@ def _curto(texto):
 
 
 def _rc_vivo(runner):
-    """Sessão residente com Remote Control (tmux 'orq-rc', igual no PC e na access)."""
-    r = runner(["tmux", "has-session", "-t", "orq-rc"], capture_output=True, text=True)
+    """Sessão residente com Remote Control (tmux -L orq, sessão 'orq-rc', igual no PC e na access)."""
+    r = runner(["tmux", "-L", "orq", "has-session", "-t", "orq-rc"], capture_output=True, text=True)
     return r.returncode == 0
 
 

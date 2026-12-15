@@ -112,8 +112,7 @@ class TestTick(Base):
         self.tick(T, r)
         self.tick(T + 1200, r)
         self.assertEqual(len(self.linhas()), 1)
-        self.assertEqual(self.linhas()[0]["tipo"], "fim")
-        self.assertEqual(self.disparos, 1)
+        self.assertEqual(self.linhas()[0]["tipo"], "fim")   # evento não duplica (disparo repete: I8)
 
     def test_cancelado_fora_do_orq_vira_falha(self):
         registro.salvar_jobs([J], self.cfg["jobs"])
@@ -180,6 +179,53 @@ class TestTick(Base):
         orq.main(["eventos", "--consumir", ev[0]["id"]], runner=ruim, cfg=self.cfg)
         self.assertEqual(self.tick(T + 1200, ruim), [])   # mesmo id já visto neste hub
         self.assertEqual(self.linhas(), [])
+
+    def test_saude_reemite_em_outro_bloco_de_6h(self):
+        registro.salvar_jobs([dict(J, vigiar="material_novo")], self.cfg["jobs"])
+        ruim = R({"sacct": (0, "4242|RUNNING|0:0\n"),
+                  "remote_check.py saude": (0, '{"nivel": "ruim", "motivos": ["PARADO"]}')})
+        ev = self.tick(T, ruim)
+        orq.main(["eventos", "--consumir", ev[0]["id"]], runner=ruim, cfg=self.cfg)
+        self.assertEqual(self.tick(T + 1200, ruim), [])
+        self.assertEqual(len(self.tick(T + 6 * 3600 + 1, ruim)), 1)
+
+    def test_dispara_enquanto_houver_pendente(self):
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        r = R({"sacct": (0, "4242|COMPLETED|0:0\n")})
+        self.tick(T, r)
+        self.tick(T + 1200, r)          # nada novo, mas o evento segue pendente
+        self.assertEqual(self.disparos, 2)
+
+    def test_trava_eventos_ocupada_nao_salva_estado(self):
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        self.cfg["trava_s"] = 0
+        with self.flock_tomado("lock.eventos"):
+            self.assertEqual(self.tick(T, R({"sacct": (0, "4242|COMPLETED|0:0\n")})), [])
+        self.assertEqual(registro.carregar_jobs(self.cfg["jobs"])[0]["estado"], "rodando")
+
+    def test_fim_com_criterio_falso_vira_falha(self):
+        registro.salvar_plano({"projeto": "luminol", "codigo": "turbomole", "cluster": "harpia",
+                               "vigiar": None, "etapa_atual": "opt", "etapas": [
+                                   {"id": "opt", "descricao": "x", "dir": "d",
+                                    "criterio_ok": [{"arquivo": "job.last",
+                                                     "nao_contem": "abnormally"}],
+                                    "proxima": None, "decisao_usuario": False,
+                                    "o_que_levanta": "-"}]}, raiz=self.cfg["cofre"])
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        r = R({"sacct": (0, "4242|COMPLETED|0:0\n"),
+               "remote_check.py criterio": (0, '{"ok": false, "faltando": ["job.last contém x"]}')})
+        ev = self.tick(T, r)
+        self.assertEqual(ev[0]["tipo"], "falha")
+        self.assertIn("criterio", ev[0]["detalhe"])
+
+    def test_dir_com_espaco_vai_citado_na_saude(self):
+        registro.salvar_jobs([dict(J, vigiar="material_novo", codigo="vasp",
+                                   dir="~/work_vasp/a b")], self.cfg["jobs"])
+        r = R({"sacct": (0, "4242|RUNNING|0:0\n"),
+               "remote_check.py saude": (0, '{"nivel": "ok", "motivos": []}')})
+        self.tick(T, r)
+        chk = [c for c in r.chamadas if "remote_check.py saude" in c][0]
+        self.assertIn("--dir ~/'work_vasp/a b'", chk)
 
     def test_lock_ocupado_pula(self):
         registro.salvar_jobs([J], self.cfg["jobs"])

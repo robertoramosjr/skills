@@ -24,7 +24,7 @@ else
   U="$HOME/.config/systemd/user"; mkdir -p "$U"
   for f in "$D"/systemd/*; do ln -sfn "$f" "$U/$(basename "$f")"; done
   systemctl --user daemon-reload
-  systemctl --user enable --now orq-monitor.timer orq-ronda.timer orq-relatorio.timer
+  systemctl --user enable --now orq-monitor.timer orq-ronda.timer orq-relatorio.timer orq-rc.service
   loginctl enable-linger "$USER" 2>/dev/null || echo "AVISO: enable-linger falhou (timers só com sessão aberta)"
   systemctl --user list-timers 'orq-*' --no-pager
 fi

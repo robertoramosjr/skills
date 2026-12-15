@@ -13,7 +13,8 @@ def ler(nome):
         return fh.read()
 
 from clusters import (CLUSTERS, Inacessivel, estados, parse_qstat,  # noqa: E402
-                      parse_sacct, parse_squeue, run, ssh_argv, ssh_cmd)
+                      parse_sacct, parse_squeue, run, ssh_argv, ssh_cmd,
+                      SchedIndisponivel)
 
 
 class RunnerFake:
@@ -32,7 +33,8 @@ class RunnerFake:
         remoto = argv[-1]
         for chave, saida in self.respostas.items():
             if chave in remoto:
-                return subprocess.CompletedProcess(argv, self.rc, saida, "")
+                rc, saida = saida if isinstance(saida, tuple) else (self.rc, saida)
+                return subprocess.CompletedProcess(argv, rc, saida, "")
         return subprocess.CompletedProcess(argv, self.rc, "", "")
 
 
@@ -93,6 +95,26 @@ class TestEstados(unittest.TestCase):
     def test_pbs_usa_qstat(self):
         fake = RunnerFake({"qstat": ler("qstat_f.txt")})
         self.assertEqual(estados("bohr", ["367573"], runner=fake), {"367573": "rodando"})
+
+
+class TestEscalonadorFora(unittest.TestCase):
+    def test_sacct_falha_levanta(self):
+        fake = RunnerFake({"sacct": (1, "sacct: error: slurmdbd: Connection refused")})
+        with self.assertRaises(SchedIndisponivel):
+            estados("picasso", ["1"], runner=fake)
+
+    def test_sched_indisponivel_e_inacessivel(self):
+        self.assertTrue(issubclass(SchedIndisponivel, Inacessivel))
+
+    def test_pbs_qstat_falha_sem_unknown_levanta(self):
+        fake = RunnerFake({"qstat": (2, "Connection refused\nqstat: cannot connect to server")})
+        with self.assertRaises(SchedIndisponivel):
+            estados("bohr", ["1"], runner=fake)
+
+    def test_pbs_unknown_job_nao_levanta(self):
+        fake = RunnerFake({"qstat -x": (0, "Job Id: 1.bohr\n    job_state = F\n    Exit_status = 0\n"),
+                           "qstat -f": (153, "qstat: Unknown Job Id 1.bohr\n")})
+        self.assertEqual(estados("bohr", ["1"], runner=fake), {"1": "fim"})
 
 
 class TestRun(unittest.TestCase):

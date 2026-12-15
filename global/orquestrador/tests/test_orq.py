@@ -113,14 +113,39 @@ class TestSubmit(Base):
                         "scontrol": (0, SCONTROL_OK.replace("NumCPUs=48", "NumCPUs=16"))})
         self.assertEqual(self.main(self.ARGS, R), 2)
         self.assertTrue(R.chamou("scancel 4242"))
-        self.assertEqual(registro.carregar_jobs(self.cfg["jobs"]), [])
+        jobs = registro.carregar_jobs(self.cfg["jobs"])   # registrado ANTES do pós-check
+        self.assertEqual([(j["jobid"], j["estado"]) for j in jobs], [("4242", "cancelado")])
 
     def test_submit_recusa_pasta_com_job_ativo(self):
         d = "/home/users/roarj/work_vasp/nacoo2/paw_pbe_2xENMAX_stress"
-        R = RunnerFake({"pwd -P": (0, d + "\n"), "WorkDir": (0, "777|%s\n" % d)})
+        R = RunnerFake({"pwd -P": (0, d + "\n"), "WorkDir": (0, "777|RUNNING|%s\n" % d)})
         self.assertEqual(self.main(self.ARGS, R), 2)
         self.assertFalse(R.chamou("sbatch"))
         self.assertIn("777", self.saida)
+
+    def test_submit_job_terminado_na_pasta_nao_bloqueia(self):
+        d = "/home/users/roarj/work_vasp/nacoo2/paw_pbe_2xENMAX_stress"
+        R = RunnerFake({"pwd -P": (0, d + "\n"), "WorkDir": (0, "777|COMPLETED|%s\n" % d),
+                        "sbatch": (0, "Submitted batch job 4242\n"), "scontrol": (0, SCONTROL_OK)})
+        self.assertEqual(self.main(self.ARGS, R), 0)
+
+    def test_submit_consulta_workdir_falha_recusa(self):
+        R = RunnerFake({"pwd -P": (0, "/x\n"), "WorkDir": (1, "sacct: error")})
+        self.assertEqual(self.main(self.ARGS, R), 1)
+        self.assertFalse(R.chamou("sbatch"))
+
+    def test_submit_dir_com_metacaractere_recusa_sem_ssh(self):
+        args = list(self.ARGS)
+        args[2] = "~/work_vasp/x; rm -rf ~"
+        R = RunnerFake()
+        self.assertEqual(self.main(args, R), 2)
+        self.assertEqual(R.chamadas, [])
+
+    def test_submit_codigo_invalido_recusa_no_parse(self):
+        args = list(self.ARGS)
+        args[args.index("vasp")] = "fortran"
+        with self.assertRaises(SystemExit):
+            self.main(args, RunnerFake())
 
     def test_submit_pbs_recusa_workdir_ativo_com_quebra_de_linha(self):
         d = "/home/des01/zacarias/roarj/work_cp2k/azo/opt_dzvp_pbe"
@@ -184,6 +209,16 @@ class TestSh(Base):
         registro.salvar_jobs([J], self.cfg["jobs"])
         R = RunnerFake()
         self.assertEqual(self.main(["sh", "bohr", "mv ~/work_cp2k/azo/opt_dzvp_pbe /tmp/x"], R), 2)
+
+    def test_sh_recusa_rm_recursivo_variantes(self):
+        for cmd in ("rm -f -r x", "rm --recursive x", "cd a && rm -Rf b"):
+            R = RunnerFake()
+            self.assertEqual(self.main(["sh", "bohr", cmd], R), 2, cmd)
+
+    def test_sh_recusa_mv_relativo_em_dir_ativo(self):
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        R = RunnerFake()
+        self.assertEqual(self.main(["sh", "bohr", "cd ~/work_cp2k/azo && mv opt_dzvp_pbe x"], R), 2)
 
     def test_sh_permite_leitura(self):
         R = RunnerFake({"grep": (0, "linha\n")})
@@ -249,6 +284,21 @@ class TestCriterio(Base):
         self.assertEqual(self.main(["criterio", "bohr", "~/d", "--json", "[]"], R), 3)
 
 
+class TestSincronizar(Base):
+    def test_pull_falha_nao_commita(self):
+        self.cfg["git"] = True
+        R = RunnerFake({" pull ": (1, "CONFLICT"), "diff --cached --quiet": (1, "")})
+        self.assertFalse(orq.sincronizar_cofre(self.cfg, "x", R))
+        self.assertFalse(R.chamou(" commit"))
+
+    def test_rebase_do_usuario_em_curso_nao_mexe(self):
+        self.cfg["git"] = True
+        os.makedirs(os.path.join(self.tmp, ".git", "rebase-merge"))
+        R = RunnerFake()
+        self.assertFalse(orq.sincronizar_cofre(self.cfg, "x", R))
+        self.assertEqual(R.chamadas, [])
+
+
 class TestEventos(Base):
     def test_pendentes_e_consumir(self):
         ev = orq.eventos_path(self.cfg)
@@ -262,6 +312,19 @@ class TestEventos(Base):
         self.assertEqual(ids, ["b"])
         with open(ev) as fh:            # arquivo guarda só pendentes
             self.assertEqual([json.loads(l)["id"] for l in fh], ["b"])
+
+    def test_consumir_com_trava_ocupada_falha_sem_mexer(self):
+        import fcntl
+        ev = orq.eventos_path(self.cfg)
+        os.makedirs(os.path.dirname(ev), exist_ok=True)
+        with open(ev, "w") as fh:
+            fh.write(json.dumps({"id": "a"}) + "\n")
+        self.cfg["trava_s"] = 0
+        with open(os.path.join(self.cfg["estado"], "lock.eventos"), "w") as t:
+            fcntl.flock(t, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.assertEqual(self.main(["eventos", "--consumir", "a"], RunnerFake()), 1)
+        with open(ev) as fh:
+            self.assertIn('"a"', fh.read())
 
 
 if __name__ == "__main__":

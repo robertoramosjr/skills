@@ -3,19 +3,28 @@
 # (PC: systemd; access: crontab). Quem age de fato decide `orq lider` (concessão na access).
 set -u
 D=$(dirname "$(readlink -f "$0")")
-export PATH=$D/bin:$HOME/.local/bin:$HOME/miniforge3/bin:/usr/local/bin:/usr/bin:/bin
 [ -f "$HOME/.config/orquestrador/env" ] && { set -a; . "$HOME/.config/orquestrador/env"; set +a; }
 E=${ORQ_STATE:-$HOME/.local/state/orquestrador}
 mkdir -p "$E" "$HOME/.ssh/sockets"
 HUB=${ORQ_HUB:-$(case "$(hostname)" in access*) echo access;; *) echo pc;; esac)}
 export ORQ_HUB=$HUB
+# access: /usr/bin/python3 é 3.6 → orq/monitor precisam do 3.12 do miniconda do grid
+PYACC=/opt/gridunesp/dist/miniconda/24.4.0/libmamba/bin
+if [ "$HUB" = access ] && [ -z "${ORQ_PATH_EXTRA:-}" ] && [ -x "$PYACC/python3" ]; then ORQ_PATH_EXTRA=$PYACC; fi
+export ORQ_PATH_EXTRA=${ORQ_PATH_EXTRA:-}
+export PATH=$D/bin:${ORQ_PATH_EXTRA:+$ORQ_PATH_EXTRA:}$HOME/.local/bin:$HOME/miniforge3/bin:/usr/local/bin:/usr/bin:/bin
 
 rc_sessao() {   # sessão residente com Remote Control: drena push.queue → push no app
-  [ "${1:-}" = reiniciar ] && tmux kill-session -t orq-rc 2>/dev/null
-  tmux has-session -t orq-rc 2>/dev/null && return 0
+  if [ "$HUB" = pc ] && [ "${2:-}" != direto ]; then   # PC: unidade própria (tmux fora do cgroup do monitor)
+    if [ "${1:-}" = reiniciar ]; then systemctl --user restart orq-rc.service
+    else systemctl --user is-active -q orq-rc.service || systemctl --user start orq-rc.service; fi
+    return
+  fi
+  [ "${1:-}" = reiniciar ] && tmux -L orq kill-session -t orq-rc 2>/dev/null
+  tmux -L orq has-session -t orq-rc 2>/dev/null && return 0
   local p="A cada execução: rode \`python3 $D/notificar.py drenar\`. Para CADA linha impressa, envie PushNotification com o texto da linha (sem mudar); se o push NÃO for enviado, rode \`python3 $D/notificar.py enfileirar \"<linha>\"\` para tentar na próxima. Sem linhas: não faça nada. Fora disso, só converse se o usuário escrever pelo app."
   local cl; cl=$(command -v claude) || { echo "claude fora do PATH" >&2; return 1; }
-  (cd "$HOME/cofre" && tmux new-session -d -s orq-rc -x 200 -y 50 \
+  (cd "$HOME/cofre" && tmux -L orq new-session -d -s orq-rc -x 200 -y 50 \
     "$cl --remote-control orquestrador-$HUB --model haiku --allowedTools 'Bash(python3 $D/notificar.py drenar),Bash(python3 $D/notificar.py enfileirar *),PushNotification' -- '/loop 5m $p'")
 }
 
@@ -29,5 +38,6 @@ case "${1:-}" in
     exec python3 "$D/monitor.py" ;;
   ronda|relatorio|evento) exec bash "$D/run_claude.sh" "$1" ;;
   rc) rc_sessao "${2:-}" ;;
+  rc-direto) rc_sessao "" direto ;;   # ExecStart do orq-rc.service
   *) echo "uso: cron.sh monitor|ronda|relatorio|evento|rc [reiniciar]" >&2; exit 2 ;;
 esac

@@ -6,4 +6,4 @@ After=network-online.target
 Type=oneshot
 Environment=ORQ_HUB=pc
 ExecStart=/bin/bash %h/skills/global/orquestrador/cron.sh ronda
-TimeoutStartSec=45min
+TimeoutStartSec=80min

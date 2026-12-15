@@ -60,6 +60,10 @@ class Inacessivel(Exception):
     pass
 
 
+class SchedIndisponivel(Inacessivel):
+    """SSH ok, mas o escalonador falhou (slurmdbd/pbs_server fora): NUNCA vira 'desconhecido'."""
+
+
 def run(cluster, cmd, timeout=60, runner=subprocess.run, entrada=None):
     """Executa cmd no cluster; devolve (rc, stdout+stderr). SSH 255/timeout → Inacessivel."""
     argv = ssh_argv(cluster) + [cmd]
@@ -128,24 +132,32 @@ def _agregar(jobid, d):
 
 
 def estados(cluster, jobids, runner=subprocess.run):
+    """Só 'consulta ok e o job não aparece' vira desconhecido; falha do escalonador levanta."""
     if not jobids:
         return {}
     cfg = CLUSTERS[cluster]
     ids = ",".join(jobids)
     if cfg["sched"] == "pbs":
-        _, ativo = run(cluster, "qstat -f %s 2>/dev/null" % " ".join(jobids), runner=runner)
+        rc, ativo = run(cluster, "qstat -f %s 2>&1" % " ".join(jobids), runner=runner)
+        if rc != 0 and "Unknown Job" not in ativo and "Job Id:" not in ativo:
+            raise SchedIndisponivel("%s: qstat -f rc=%d %s" % (cluster, rc, ativo[-120:]))
         d = parse_qstat(ativo)
         faltam = [j for j in jobids if j not in d]
         if faltam:
-            _, hist = run(cluster, "qstat -x -f %s 2>/dev/null" % " ".join(faltam), runner=runner)
+            rc, hist = run(cluster, "qstat -x -f %s 2>&1" % " ".join(faltam), runner=runner)
+            if rc != 0 and "Unknown Job" not in hist and "Job Id:" not in hist:
+                raise SchedIndisponivel("%s: qstat -x rc=%d %s" % (cluster, rc, hist[-120:]))
             d.update(parse_qstat(hist))
     else:
-        _, txt = run(cluster, "sacct -n -P -X -j %s -o JobID,State,ExitCode 2>/dev/null" % ids,
-                     runner=runner)
+        rc, txt = run(cluster, "sacct -n -P -X -j %s -o JobID,State,ExitCode" % ids,
+                      runner=runner)
+        if rc != 0:
+            raise SchedIndisponivel("%s: sacct rc=%d %s" % (cluster, rc, txt[-120:]))
         d = parse_sacct(txt)
         faltam = [j for j in jobids if _agregar(j, d) == "desconhecido"]
         if faltam and cfg.get("squeue", True):
-            _, txt = run(cluster, 'squeue -h -j %s -o "%%i|%%T" 2>/dev/null' % ",".join(faltam),
-                         runner=runner)
-            d.update(parse_squeue(txt))
+            rc, txt = run(cluster, 'squeue -h -j %s -o "%%i|%%T"' % ",".join(faltam),
+                          runner=runner)
+            if rc == 0:
+                d.update(parse_squeue(txt))
     return {j: _agregar(j, d) for j in jobids}
