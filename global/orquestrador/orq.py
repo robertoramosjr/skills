@@ -181,7 +181,7 @@ def cmd_put(a, cfg, runner):
         return 2
     host = clusters.CLUSTERS[a.cluster]["ssh"]
     destino = a.destino.replace("~/", "", 1)
-    r = runner(["scp", "-q"] + clusters.SSH_OPTS + [a.local, "%s:%s" % (host, destino)],
+    r = runner(["scp", "-q"] + clusters._opts(a.cluster) + [a.local, "%s:%s" % (host, destino)],
                capture_output=True, text=True, timeout=120)
     _log(cfg, "PUT %s:%s" % (a.cluster, a.destino))
     return 0 if r.returncode == 0 else 1
@@ -239,14 +239,14 @@ def cmd_mover(a, cfg, runner):
     d = a.dir.strip("/")
     relay = os.path.join(cfg["estado"], "relay", d)
     os.makedirs(relay, exist_ok=True)
-    ssh = "ssh " + " ".join(clusters.SSH_OPTS)
     de, para = clusters.CLUSTERS[a.de]["ssh"], clusters.CLUSTERS[a.para]["ssh"]
     antes = _contagem(a.de, d, runner)
     for origem, destino in (("%s:%s/" % (de, d), relay + "/"),
                             (relay + "/", "%s:%s/" % (para, d))):
         if destino.startswith(para):
             _rodar(a.para, "mkdir -p ~/%s" % d, runner)
-        r = runner(["rsync", "-a", "--partial", "-e", ssh, origem, destino],
+        lado = a.para if destino.startswith(para) else a.de
+        r = runner(["rsync", "-a", "--partial", "-e", clusters.ssh_cmd(lado), origem, destino],
                    capture_output=True, text=True, timeout=6 * 3600)
         if r.returncode != 0:
             print("ERRO rsync %s → %s: %s" % (origem, destino, r.stderr))

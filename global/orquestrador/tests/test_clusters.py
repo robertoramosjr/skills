@@ -13,7 +13,7 @@ def ler(nome):
         return fh.read()
 
 from clusters import (CLUSTERS, Inacessivel, estados, parse_qstat,  # noqa: E402
-                      parse_sacct, parse_squeue, run)
+                      parse_sacct, parse_squeue, run, ssh_argv, ssh_cmd)
 
 
 class RunnerFake:
@@ -111,7 +111,27 @@ class TestRun(unittest.TestCase):
         for opt in ("BatchMode=yes", "ConnectTimeout=15", "ControlMaster=auto",
                     "ControlPersist=10m"):
             self.assertIn(opt, argv)
-        self.assertIn("coaraci", fake.chamadas[0])
+
+    def test_destino_explicito_e_salto_pelo_gate(self):
+        fake = RunnerFake()
+        run("coaraci", "true", runner=fake)
+        argv = fake.chamadas[0]
+        self.assertIn("roarj@coaraci.ifi.unicamp.br", argv)
+        proxy = [x for x in argv if x.startswith("ProxyCommand=")][0]
+        self.assertIn("roarj@gate.ifi.unicamp.br", proxy)
+        self.assertIn("IdentitiesOnly=yes", proxy)
+        fake = RunnerFake()
+        run("harpia", "true", runner=fake)
+        self.assertIn("rramos@harpia.fc.unesp.br", fake.chamadas[0])
+        self.assertFalse(any(x.startswith("ProxyCommand=") for x in fake.chamadas[0]))
+
+    def test_chave_explicita(self):
+        argv = ssh_argv("picasso")
+        self.assertIn("-i", argv)
+        self.assertIn("IdentitiesOnly=yes", argv)
+
+    def test_ssh_cmd_para_rsync_tem_proxy(self):
+        self.assertIn("ProxyCommand", ssh_cmd("bohr"))
 
     def test_cinco_clusters_com_py(self):
         self.assertEqual(set(CLUSTERS), {"harpia", "access", "picasso", "coaraci", "bohr"})

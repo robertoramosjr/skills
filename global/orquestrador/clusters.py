@@ -4,22 +4,50 @@ import re
 import subprocess
 
 CLUSTERS = {
-    "harpia": {"ssh": "harpia", "sched": "slurm", "user": "rramos",
+    "harpia": {"ssh": "rramos@harpia.fc.unesp.br", "sched": "slurm", "user": "rramos",
                "py": "/usr/bin/python3"},
-    "access": {"ssh": "access2.grid.unesp.br", "sched": "slurm", "user": "rramos",
+    "access": {"ssh": "rramos@access2.grid.unesp.br", "sched": "slurm", "user": "rramos",
                "py": "/opt/gridunesp/dist/miniconda/24.4.0/libmamba/bin/python3"},
-    "picasso": {"ssh": "picasso", "sched": "slurm", "user": "resh001242",
+    "picasso": {"ssh": "resh001242@picasso.scbi.uma.es", "sched": "slurm", "user": "resh001242",
                 "py": "/usr/bin/python3", "squeue": False},
-    "coaraci": {"ssh": "coaraci", "sched": "slurm", "user": "roarj",
+    "coaraci": {"ssh": "roarj@coaraci.ifi.unicamp.br", "sched": "slurm", "user": "roarj",
+                "salto": "roarj@gate.ifi.unicamp.br",
                 "py": "/opt/spack/opt/spack/linux-oracle8-zen2/gcc-12.2.0/miniconda3-24.7.1/bin/python3"},
-    "bohr": {"ssh": "bohr", "sched": "pbs", "user": "roarj",
+    "bohr": {"ssh": "roarj@bohr.ifi.unicamp.br", "sched": "pbs", "user": "roarj",
+             "salto": "roarj@gate.ifi.unicamp.br",
              "py": "/home/des01/zacarias/roarj/miniforge3/bin/python3"},
 }
 
-SSH_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15",
-            "-o", "ControlMaster=auto",
-            "-o", "ControlPath=" + os.path.expanduser("~/.ssh/sockets/%r@%h:%p"),
-            "-o", "ControlPersist=10m", "-o", "LogLevel=ERROR"]
+# Chave: id_orq na access (dedicada, sem senha); no PC a id_ed25519 (sem senha). Nada depende
+# do ~/.ssh/config de nenhuma máquina: destino user@host explícito e salto pelo gate via ProxyCommand.
+KEY = os.path.expanduser("~/.ssh/id_orq")
+if not os.path.exists(KEY):
+    KEY = os.path.expanduser("~/.ssh/id_ed25519")
+BASE = ["-i", KEY, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+        "-o", "StrictHostKeyChecking=accept-new"]
+SSH_OPTS = BASE + ["-o", "ConnectTimeout=15", "-o", "ControlMaster=auto",
+                   "-o", "ControlPath=" + os.path.expanduser("~/.ssh/sockets/%r@%h:%p"),
+                   "-o", "ControlPersist=10m", "-o", "LogLevel=ERROR"]
+
+
+def _opts(cluster):
+    salto = CLUSTERS[cluster].get("salto")
+    if not salto:
+        return list(SSH_OPTS)
+    proxy = "ssh %s -W %%h:%%p %s" % (" ".join(BASE), salto)
+    return SSH_OPTS + ["-o", "ProxyCommand=" + proxy]
+
+
+def ssh_argv(cluster):
+    return ["ssh"] + _opts(cluster) + [CLUSTERS[cluster]["ssh"]]
+
+
+def ssh_cmd(cluster):
+    """String para `rsync -e` / `scp`-like (aspas no ProxyCommand)."""
+    partes = []
+    for x in _opts(cluster):
+        partes.append("'%s'" % x if " " in x else x)
+    return "ssh " + " ".join(partes)
 
 SLURM = {"PENDING": "fila", "REQUEUED": "fila", "CONFIGURING": "fila",
          "RUNNING": "rodando", "COMPLETING": "rodando", "SUSPENDED": "rodando",
@@ -34,7 +62,7 @@ class Inacessivel(Exception):
 
 def run(cluster, cmd, timeout=60, runner=subprocess.run, entrada=None):
     """Executa cmd no cluster; devolve (rc, stdout+stderr). SSH 255/timeout → Inacessivel."""
-    argv = ["ssh"] + SSH_OPTS + [CLUSTERS[cluster]["ssh"], cmd]
+    argv = ssh_argv(cluster) + [cmd]
     try:
         r = runner(argv, input=entrada, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:

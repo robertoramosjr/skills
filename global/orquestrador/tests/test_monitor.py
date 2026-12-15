@@ -33,7 +33,7 @@ class R:
         txt = " ".join(argv)
         self.chamadas.append(txt)
         for c in self.inacessivel:
-            if " %s " % c in " %s " % txt:
+            if "@%s" % c in txt:
                 return subprocess.CompletedProcess(argv, 255, "", "")
         for chave, (rc, out) in self.respostas.items():
             if chave in txt:
