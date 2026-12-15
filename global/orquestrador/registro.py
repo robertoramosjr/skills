@@ -1,6 +1,7 @@
 """Registro de jobs (00_State/jobs.json), planos por material e vista de running_jobs.md."""
 import json
 import os
+import re
 import tempfile
 
 COFRE = os.environ.get("ORQ_COFRE", os.path.expanduser("~/cofre"))
@@ -120,6 +121,18 @@ def atualizar_running_md(jobs, path=None):
     ini = txt.index("\n", i) + 1
     fim = txt.find("\n## ", ini)
     fim = len(txt) if fim < 0 else fim + 1
+    # guarda: nunca apagar linha de job que o registro não conhece (registro incompleto/bootstrap)
+    conhecidos = {j["jobid"].split("_")[0] for j in jobs}
+    orfaos = []
+    for ln in txt[ini:fim].splitlines():
+        celulas = ln.split("|")
+        if len(celulas) > 3 and not set(celulas[2].strip()) <= set("-: "):
+            m = re.search(r"`(\d+)", celulas[2])
+            if m and m.group(1) not in conhecidos:
+                orfaos.append(m.group(1))
+    if orfaos:
+        raise ValueError("running_jobs.md tem jobs fora do registro (%s): registre-os "
+                         "antes de renderizar" % ", ".join(orfaos))
     novo = txt[:ini] + render_running(jobs) + "\n" + txt[fim:]
     with open(path, "w") as fh:
         fh.write(novo)

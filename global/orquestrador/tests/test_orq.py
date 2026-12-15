@@ -209,6 +209,21 @@ class TestMoverNovo(Base):
         self.assertEqual(self.main(["novo", "vasp", "x", "coaraci"], RunnerFake()), 2)
 
 
+class TestCriterio(Base):
+    def test_criterio_usa_caminho_remoto_e_py_do_cluster(self):
+        R = RunnerFake({"remote_check.py criterio": (0, '{"ok": true, "faltando": []}')})
+        self.assertEqual(self.main(["criterio", "bohr", "~/work_cp2k/azo/opt_dzvp_pbe",
+                                    "--json", '[{"arquivo": "x.out", "contem": "ENDED"}]'], R), 0)
+        cmd = [c for c in R.chamadas if "remote_check.py" in c][0]
+        self.assertIn(orq.REMOTO + "/remote_check.py criterio", cmd)
+        self.assertIn("miniforge3/bin/python3", cmd)
+        self.assertIn('"ok": true', self.saida)
+
+    def test_criterio_falso_exit_3(self):
+        R = RunnerFake({"remote_check.py criterio": (0, '{"ok": false, "faltando": ["x"]}')})
+        self.assertEqual(self.main(["criterio", "bohr", "~/d", "--json", "[]"], R), 3)
+
+
 class TestEventos(Base):
     def test_pendentes_e_consumir(self):
         ev = os.path.join(self.cfg["estado"], "eventos.jsonl")

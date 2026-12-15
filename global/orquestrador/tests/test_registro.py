@@ -33,7 +33,7 @@ MD = """# Onde cada coisa está rodando
 ## Rodando / na fila
 | Máq. | Job(s) | Projeto | O quê | Dir | Ao terminar |
 |---|---|---|---|---|---|
-| velho | 1 | x | y | z | w |
+| velho | `1` | x | y | z | w |
 
 ## Concluídos recentes
 - algo
@@ -111,7 +111,7 @@ class TestRender(Base):
         md = os.path.join(self.tmp, "running_jobs.md")
         with open(md, "w") as fh:
             fh.write(MD)
-        registro.atualizar_running_md([J], md)
+        registro.atualizar_running_md([J, dict(J, jobid="1", estado="fim")], md)
         with open(md) as fh:
             novo = fh.read()
         antes, depois = MD.split("## Rodando / na fila")
@@ -119,6 +119,26 @@ class TestRender(Base):
         self.assertIn("## Concluídos recentes\n- algo\n", novo)
         self.assertIn("4242", novo)
         self.assertNotIn("| velho |", novo)
+
+
+class TestGuarda(Base):
+    def test_render_recusa_apagar_linha_de_job_fora_do_registro(self):
+        md = os.path.join(self.tmp, "running_jobs.md")
+        with open(md, "w") as fh:
+            fh.write(MD.replace("| velho | `1` |", "| harpia | `1355` (par48a) |"))
+        with self.assertRaises(ValueError) as cm:
+            registro.atualizar_running_md([J], md)
+        self.assertIn("1355", str(cm.exception))
+        with open(md) as fh:
+            self.assertIn("`1355`", fh.read())
+
+    def test_render_aceita_quando_job_antigo_esta_no_registro(self):
+        md = os.path.join(self.tmp, "running_jobs.md")
+        with open(md, "w") as fh:
+            fh.write(MD.replace("| velho | `1` |", "| harpia | `1355` (par48a) |"))
+        registro.atualizar_running_md([J, dict(J, jobid="1355", estado="fim")], md)
+        with open(md) as fh:
+            self.assertNotIn("`1355`", fh.read())
 
 
 if __name__ == "__main__":

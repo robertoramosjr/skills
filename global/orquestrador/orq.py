@@ -6,6 +6,7 @@
   orq ler <cluster> <caminho> [--tail N | --grep PADRAO]
   orq put <cluster> <arquivo_local> <destino em ~/work_*>
   orq sh <cluster> "<cmd>"            (recusa scancel/qdel/sbatch/qsub/rm -r/mv em dir com job)
+  orq criterio <cluster> <dir> --json '<criterio_ok>'   (exit 0 ok · 3 não ok)
   orq mover <projeto> <de> <para> --dir work_<codigo>/<material>
   orq novo <codigo> <material> <cluster> [--vigiar V]
   orq eventos [--pendentes] [--consumir ID ...]
@@ -31,7 +32,7 @@ import clusters  # noqa: E402
 import registro  # noqa: E402
 
 EMAIL = "robeerto.aguiar.ramos@gmail.com"
-REMOTO = "~/skills/global/orquestrador"
+REMOTO = os.environ.get("ORQ_REMOTO", "~/skills/global/orquestrador")
 PROIBIDO_SH = re.compile(r"\b(scancel|qdel|sbatch|qsub)\b|\brm\s+-[a-zA-Z]*[rR]")
 
 
@@ -200,6 +201,17 @@ def cmd_sh(a, cfg, runner):
     rc, out = _rodar(a.cluster, a.comando, runner, timeout=a.timeout)
     sys.stdout.write(out)
     return rc
+
+
+def cmd_criterio(a, cfg, runner):
+    cc = clusters.CLUSTERS[a.cluster]
+    rc, out = _rodar(a.cluster, "%s %s/remote_check.py criterio --dir %s --json %s" % (
+        cc["py"], REMOTO, a.dir, shlex.quote(a.json)), runner, timeout=180)
+    sys.stdout.write(out)
+    try:
+        return 0 if json.loads(out.strip().splitlines()[-1])["ok"] else 3
+    except (ValueError, IndexError, KeyError):
+        return 1
 
 
 # ---------------------------------------------------------------- mobilidade / projeto novo
@@ -395,6 +407,10 @@ def parser():
     s.add_argument("cluster")
     s.add_argument("comando")
     s.add_argument("--timeout", type=int, default=120)
+    s = sub.add_parser("criterio")
+    s.add_argument("cluster")
+    s.add_argument("dir")
+    s.add_argument("--json", required=True)
     s = sub.add_parser("mover")
     for x in ("projeto", "de", "para"):
         s.add_argument(x)
@@ -413,7 +429,7 @@ def parser():
 
 
 CMDS = {"submit": cmd_submit, "cancel": cmd_cancel, "ler": cmd_ler, "put": cmd_put,
-        "sh": cmd_sh, "mover": cmd_mover, "novo": cmd_novo, "eventos": cmd_eventos,
+        "sh": cmd_sh, "criterio": cmd_criterio, "mover": cmd_mover, "novo": cmd_novo, "eventos": cmd_eventos,
         "status": cmd_status, "doctor": cmd_doctor}
 
 

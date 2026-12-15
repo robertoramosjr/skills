@@ -44,6 +44,8 @@ def notificar(texto, urgente=False, runner=subprocess.run, fila=FILA):
         canais.append("push")
     except (OSError, ValueError):
         pass
+    if os.environ.get("ORQ_DRY") == "1":   # teste: sem efeito externo
+        return "+".join(canais) if canais else "falhou"
     if urgente or not _rc_vivo(runner) or not canais:
         assunto = "[orq] " + t[:60]
         try:

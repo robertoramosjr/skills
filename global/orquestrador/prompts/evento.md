@@ -1,0 +1,11 @@
+# Modo evento
+
+Processe `orq eventos --pendentes` (uma linha JSON por evento), em ordem:
+- **fim**: rode o `criterio` da etapa do plano.
+  - ok e a próxima etapa NÃO tem `decisao_usuario` → prepare os inputs pela skill, `orq put`/`orq sh` para criar a pasta (padrão de nomes), `orq submit` (mesmo `--vigiar` do plano). Avise (não urgente): "<projeto>: <etapa> ok → <próxima> submetida (<jobid>)".
+  - ok e a próxima tem `decisao_usuario` (ou não há próxima) → resuma os resultados no `_log`/nota, registre em `decisoes.md` e avise urgente.
+  - não ok → trate como falha.
+- **falha** / **desconhecido** / criterio não ok: leia a saída (`orq ler`), diagnostique pela skill. Correção que mantém o plano → corrija e resubmeta; senão `decisoes.md` + aviso urgente. "cancelado fora do orq" → só registre, não resubmeta.
+- **saude** (ruim, ou suspeito 2×): confira você mesmo (`orq ler` da saída). Confirmado → `orq cancel <c> <jobid> --motivo "<diagnóstico>"`, corrija, resubmeta (regra 2) e avise urgente com o diagnóstico. Falso alarme → registre no `_log` e siga.
+- **inacessivel**: avise (não urgente) só se for o 2º evento do mesmo cluster em 24 h.
+Ao fim, `orq eventos --consumir <id> ...` com todos os ids tratados.

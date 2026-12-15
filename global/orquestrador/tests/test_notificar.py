@@ -76,6 +76,17 @@ class TestNotificar(Base):
         self.assertEqual(N.notificar("x", True, runner=r, fila=self.fila), "push")
 
 
+class TestDry(Base):
+    def test_dry_nao_manda_email(self):
+        os.environ["ORQ_DRY"] = "1"
+        try:
+            r = R()
+            self.assertEqual(N.notificar("x", True, runner=r, fila=self.fila), "push")
+            self.assertFalse(any("mail" in c for c in r.chamadas))
+        finally:
+            del os.environ["ORQ_DRY"]
+
+
 class TestDrenar(Base):
     def test_drenar_imprime_e_esvazia(self):
         N.notificar("um", False, runner=R(), fila=self.fila)
