@@ -52,10 +52,66 @@ def _agora():
     return datetime.datetime.now().replace(microsecond=0).isoformat()
 
 
+def _acoes_path(cfg):
+    """Log de ações no cofre (compartilhado pelos dois hubs), um arquivo por mês."""
+    return os.path.join(cfg["cofre"], "04_Archive", "orq",
+                        datetime.date.today().strftime("acoes-%Y-%m.log"))
+
+
 def _log(cfg, texto):
-    os.makedirs(cfg["estado"], exist_ok=True)
-    with open(os.path.join(cfg["estado"], "acoes.log"), "a") as fh:
-        fh.write("%s %s\n" % (_agora(), texto))
+    p = _acoes_path(cfg)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "a") as fh:
+        fh.write("%s [%s] %s\n" % (_agora(), cfg.get("hub", "?"), texto))
+
+
+def ler_acoes(cfg):
+    p = _acoes_path(cfg)
+    return open(p).read() if os.path.exists(p) else ""
+
+
+def sincronizar_cofre(cfg, msg, runner=subprocess.run):
+    """Commit+push de registro, planos e ações: o outro hub assume sem estado velho."""
+    if not cfg.get("git"):
+        return True
+    g = ["git", "-C", cfg["cofre"]]
+    kw = {"capture_output": True, "text": True, "timeout": 120}
+    try:
+        runner(g + ["pull", "--rebase", "--autostash", "-q"], **kw)
+        runner(g + ["add", "-A", "--", "00_State/jobs.json", "00_State/orq_eventos.jsonl",
+                       "02_Memory", "04_Archive/orq"], **kw)
+        if runner(g + ["diff", "--cached", "--quiet"], **kw).returncode == 0:
+            return True
+        runner(g + ["commit", "-q", "-m", msg], **kw)
+        return runner(g + ["push", "-q"], **kw).returncode == 0
+    except subprocess.TimeoutExpired:
+        print("AVISO: git do cofre não respondeu; sincronizar na próxima")
+        return False
+
+
+def _workdirs_ativos(cluster, runner):
+    """{workdir real: jobid} dos jobs ativos do usuário no cluster."""
+    if clusters.CLUSTERS[cluster]["sched"] == "pbs":
+        _, txt = _rodar(cluster, "qstat -f $(qstat -u %s | awk '/^[0-9]/{print $1}') 2>/dev/null"
+                        " # PBS_O_WORKDIR" % clusters.CLUSTERS[cluster]["user"], runner)
+        txt = txt.replace("\n\t", "")
+        d, atual = {}, None
+        for ln in txt.splitlines():
+            m = re.match(r"^Job Id:\s*(\S+)", ln)
+            if m:
+                atual = m.group(1).split(".")[0]
+            m = re.search(r"PBS_O_WORKDIR=([^,\s]+)", ln)
+            if m and atual:
+                d[m.group(1)] = atual
+        return d
+    _, txt = _rodar(cluster, "sacct -n -P -X -u $USER -s PD,R,RQ,S -S now-30days "
+                    "-o JobID,WorkDir 2>/dev/null", runner)
+    d = {}
+    for ln in txt.splitlines():
+        partes = ln.strip().split("|")
+        if len(partes) == 2 and partes[1]:
+            d[partes[1].rstrip("/")] = partes[0]
+    return d
 
 
 def _rodar(cluster, cmd, runner, entrada=None, timeout=60):
@@ -100,6 +156,13 @@ def cmd_submit(a, cfg, runner):
     if rc != 0:
         print("GATE REPROVOU:\n" + out.strip())
         return 2
+    _, real = _rodar(c, "cd %s && pwd -P" % a.dir, runner)
+    real = real.strip().splitlines()[-1].rstrip("/") if real.strip() else ""
+    if real:
+        ativo = _workdirs_ativos(c, runner).get(real)
+        if ativo:
+            print("RECUSADO: job ativo %s já usa %s (submissão duplicada?)" % (ativo, real))
+            return 2
     if cc["sched"] == "pbs":
         dep = " -W depend=afterany:%s" % a.depende if a.depende else ""
         cmd = "cd %s && qsub%s %s" % (a.dir, dep, a.script)
@@ -133,6 +196,7 @@ def cmd_submit(a, cfg, runner):
             plano["etapa_atual"] = a.etapa
             registro.salvar_plano(plano, raiz=cfg["cofre"])
     _log(cfg, "SUBMIT %s:%s %s/%s %s" % (c, jobid, a.projeto, a.etapa, a.dir))
+    sincronizar_cofre(cfg, "orq submit %s:%s %s/%s" % (c, jobid, a.projeto, a.etapa), runner)
     print(jobid)
     return 0
 
@@ -159,6 +223,7 @@ def cmd_cancel(a, cfg, runner):
     alvo[0]["atualizado"] = _agora()
     registro.salvar_jobs(jobs, cfg["jobs"])
     _log(cfg, "CANCEL %s:%s — %s" % (a.cluster, a.jobid, a.motivo))
+    sincronizar_cofre(cfg, "orq cancel %s:%s" % (a.cluster, a.jobid), runner)
     print("cancelado %s:%s" % (a.cluster, a.jobid))
     return 0
 
@@ -341,19 +406,27 @@ def cmd_lider(a, cfg, runner):
 
 
 # ---------------------------------------------------------------- eventos / status / doctor
+def eventos_path(cfg):
+    """Fila de eventos PENDENTES no cofre (compartilhada pelos hubs; consumir remove a linha)."""
+    return os.path.join(cfg["cofre"], "00_State", "orq_eventos.jsonl")
+
+
 def cmd_eventos(a, cfg, runner):
-    ev = os.path.join(cfg["estado"], "eventos.jsonl")
-    cons = os.path.join(cfg["estado"], "consumidos.txt")
-    if a.consumir:
-        with open(cons, "a") as fh:
-            fh.write("".join(i + "\n" for i in a.consumir))
-        return 0
-    feitos = set(open(cons).read().split()) if os.path.exists(cons) else set()
+    ev = eventos_path(cfg)
+    linhas = []
     if os.path.exists(ev):
         with open(ev) as fh:
-            for ln in fh:
-                if ln.strip() and json.loads(ln)["id"] not in feitos:
-                    sys.stdout.write(ln)
+            linhas = [l for l in fh if l.strip()]
+    if a.consumir:
+        fora = set(a.consumir)
+        resto = [l for l in linhas if json.loads(l)["id"] not in fora]
+        with open(ev + ".tmp", "w") as fh:
+            fh.writelines(resto)
+        os.replace(ev + ".tmp", ev)
+        sincronizar_cofre(cfg, "orq eventos: %d consumido(s)" % (len(linhas) - len(resto)),
+                          runner)
+        return 0
+    sys.stdout.writelines(linhas)
     return 0
 
 
@@ -385,10 +458,15 @@ def cmd_doctor(a, cfg, runner):
     env = os.path.expanduser("~/.config/orquestrador/env")
     if not os.path.exists(env) or stat.S_IMODE(os.stat(env).st_mode) != 0o600:
         probs.append("~/.config/orquestrador/env ausente ou sem modo 600")
-    for t in ("orq-monitor.timer", "orq-ronda.timer", "orq-relatorio.timer"):
-        r = runner(["systemctl", "--user", "is-active", t], capture_output=True, text=True)
-        if r.stdout.strip() != "active":
-            probs.append("%s não ativo" % t)
+    if cfg.get("hub") == "access":
+        r = runner(["crontab", "-l"], capture_output=True, text=True)
+        if r.stdout.count("orquestrador") < 3:
+            probs.append("crontab da access sem as 3 entradas do orquestrador")
+    else:
+        for t in ("orq-monitor.timer", "orq-ronda.timer", "orq-relatorio.timer"):
+            r = runner(["systemctl", "--user", "is-active", t], capture_output=True, text=True)
+            if r.stdout.strip() != "active":
+                probs.append("%s não ativo" % t)
     tick = os.path.join(cfg["estado"], "ultimo_tick.json")
     if not os.path.exists(tick) or time.time() - os.path.getmtime(tick) > 40 * 60:
         probs.append("monitor sem tick há > 40 min")

@@ -12,6 +12,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(AQUI))
 
 import monitor  # noqa: E402
+import orq  # noqa: E402
 import registro  # noqa: E402
 
 T = 1_800_000_000.0
@@ -59,7 +60,7 @@ class Base(unittest.TestCase):
         return monitor.tick(agora, runner, self.disparar, self.cfg)
 
     def linhas(self):
-        p = os.path.join(self.cfg["estado"], "eventos.jsonl")
+        p = orq.eventos_path(self.cfg)
         return [json.loads(l) for l in open(p)] if os.path.exists(p) else []
 
     @contextmanager
@@ -139,6 +140,31 @@ class TestTick(Base):
         chk = [c for c in r.chamadas if "remote_check.py saude" in c][0]
         self.assertIn("--nos cn042", chk)
         self.assertIn("--cpu-min 3600", chk)
+
+    def test_mudanca_sincroniza_cofre(self):
+        self.cfg["git"] = True
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        r = R({"sacct": (0, "4242|COMPLETED|0:0\n"), "diff --cached --quiet": (1, "")})
+        self.tick(T, r)
+        self.assertTrue(any(c.startswith("git -C %s pull" % self.tmp) for c in r.chamadas))
+        self.assertTrue(any(c.startswith("git -C %s commit" % self.tmp) for c in r.chamadas))
+
+    def test_sem_mudanca_nao_commita(self):
+        self.cfg["git"] = True
+        registro.salvar_jobs([J], self.cfg["jobs"])
+        r = R({"sacct": (0, "4242|RUNNING|0:0\n")})
+        self.tick(T, r)
+        self.assertFalse(any(" commit" in c for c in r.chamadas))
+
+    def test_evento_fica_no_cofre_e_nao_reemite_apos_consumo(self):
+        registro.salvar_jobs([dict(J, vigiar="material_novo")], self.cfg["jobs"])
+        ruim = R({"sacct": (0, "4242|RUNNING|0:0\n"),
+                  "remote_check.py saude": (0, '{"nivel": "ruim", "motivos": ["PARADO"]}')})
+        ev = self.tick(T, ruim)
+        self.assertTrue(orq.eventos_path(self.cfg).startswith(self.cfg["cofre"]))
+        orq.main(["eventos", "--consumir", ev[0]["id"]], runner=ruim, cfg=self.cfg)
+        self.assertEqual(self.tick(T + 1200, ruim), [])   # mesmo id já visto neste hub
+        self.assertEqual(self.linhas(), [])
 
     def test_lock_ocupado_pula(self):
         registro.salvar_jobs([J], self.cfg["jobs"])

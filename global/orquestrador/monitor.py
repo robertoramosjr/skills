@@ -13,7 +13,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import clusters  # noqa: E402
 import registro  # noqa: E402
-from orq import REMOTO, cfg_padrao  # noqa: E402
+import orq  # noqa: E402
+from orq import REMOTO, cfg_padrao, sincronizar_cofre  # noqa: E402
 
 POLL = ("fila", "rodando", "desconhecido")
 SEIS_H = 6 * 3600
@@ -83,6 +84,9 @@ def tick(agora, runner, disparar, cfg=None):
 
 def _tick(agora, runner, disparar, cfg):
     est = cfg["estado"]
+    if cfg.get("git"):   # registro do outro hub/sessões antes de ler
+        runner(["git", "-C", cfg["cofre"], "pull", "--rebase", "--autostash", "-q"],
+               capture_output=True, text=True, timeout=120)
     jobs = registro.carregar_jobs(cfg["jobs"])
     inac = _json(os.path.join(est, "inacessivel.json"), {})
     prev = _json(os.path.join(est, "saude_prev.json"), {})
@@ -143,17 +147,24 @@ def _tick(agora, runner, disparar, cfg):
                 j.update(upd)
         registro.salvar_jobs(atuais, cfg["jobs"])
 
-    evp = os.path.join(est, "eventos.jsonl")
-    vistos = set()
+    evp = orq.eventos_path(cfg)                      # pendentes, no cofre
+    vp = os.path.join(est, "vistos.txt")              # ids já emitidos por ESTE hub
+    vistos = set(open(vp).read().split()) if os.path.exists(vp) else set()
     if os.path.exists(evp):
         with open(evp) as fh:
-            vistos = {json.loads(l)["id"] for l in fh if l.strip()}
+            vistos |= {json.loads(l)["id"] for l in fh if l.strip()}
     novos = [e for e in eventos if e["id"] not in vistos]
     if novos:
+        os.makedirs(os.path.dirname(evp), exist_ok=True)
         with open(evp, "a") as fh:
             for e in novos:
                 fh.write(json.dumps(e, ensure_ascii=False) + "\n")
+        with open(vp, "a") as fh:
+            fh.write("".join(e["id"] + "\n" for e in novos))
 
+    if mudancas or novos:
+        sincronizar_cofre(cfg, "orq monitor: %d mudança(s), %d evento(s)"
+                          % (len(mudancas), len(novos)), runner)
     _gravar(os.path.join(est, "inacessivel.json"), inac)
     _gravar(os.path.join(est, "saude_prev.json"), novos_prev)
     _gravar(os.path.join(est, "ultimo_tick.json"),
@@ -169,6 +180,9 @@ def _disparar():
 
 def main():
     import time
+    if orq.main(["lider"]) != 0:   # hub duplo: só o líder monitora e faz ping
+        print("não sou o hub ativo agora")
+        return 0
     novos = tick(time.time(), subprocess.run, _disparar)   # exceção → sem ping → dead-man avisa
     print("tick ok: %d evento(s)" % len(novos))
     url = os.environ.get("HC_PING_URL")

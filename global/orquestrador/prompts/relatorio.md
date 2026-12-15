@@ -2,7 +2,7 @@
 
 Escreva `~/cofre/04_Archive/relatorios/AAAA-MM-DD.md` (crie a pasta se faltar):
 - Topo: itens abertos de `~/cofre/00_State/decisoes.md` (o que o usuário precisa decidir).
-- Depois, por **cluster → projeto**, ≤ 4 linhas cada, só projetos com job ativo ou fechado nas últimas 24 h (`orq status`, `_log/` do material, `~/.local/state/orquestrador/acoes.log`):
+- Depois, por **cluster → projeto**, ≤ 4 linhas cada, só projetos com job ativo ou fechado nas últimas 24 h (`orq status`, `_log/` do material, `~/cofre/04_Archive/orq/acoes-AAAA-MM.log`):
   1. como os jobs convergiram (critério ok? ciclos/passos, problemas e debug feito);
   2. resultados (números com unidade);
   3. próxima etapa do plano e status (submetida/aguardando decisão);

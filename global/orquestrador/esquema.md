@@ -11,8 +11,11 @@ Opcionais: `o_que`, `ao_terminar` (texto da vista running_jobs).
 Etapa: `id` · `descricao` · `dir` · `criterio_ok: [{"arquivo": rel. ao dir, "contem"|"nao_contem": texto}]` · `proxima` (id|null) · `decisao_usuario` (bool: true para a cadeia e vai para `decisoes.md`) · `o_que_levanta` (para o relatório).
 - Validação de fim **por texto** (`remote_check.py criterio`), nunca por COMPLETED.
 
-## Eventos `~/.local/state/orquestrador/eventos.jsonl`
+## Eventos pendentes `~/cofre/00_State/orq_eventos.jsonl` (compartilhado; `orq eventos --consumir` remove a linha)
 `{"id": "<cluster>:<jobid>:<tipo>:<estado>", "ts", "tipo": fim|falha|saude|desconhecido|inacessivel, "cluster", "jobid", "projeto", "detalhe"}`. Consumir com `orq eventos --consumir ID...`.
+
+## Hub duplo
+PC seg–sex 08:30–17:00, access fora; quem age: `orq lider` (concessão em `~/.local/state/orquestrador/lease.json` NA access). Ações: `~/cofre/04_Archive/orq/acoes-AAAA-MM.log`.
 
 ## Push (Task 7, spike 2026-12-15 → caminho B)
 - `claude -p` não envia push: "Mobile push not sent (Remote Control inactive)".

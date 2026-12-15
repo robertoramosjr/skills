@@ -14,6 +14,8 @@ avisa() { python3 "$D/notificar.py" enviar "$1" --urgente >/dev/null 2>&1; }
 exec 9>"$E/lock.claude"
 flock -w 1800 9 || { avisa "orq $modo: lock.claude ocupado há 30 min; rodada pulada"; exit 1; }
 
+orq lider --minutos 50 >/dev/null || exit 0   # hub duplo: só o líder roda (concessão cobre 40 min de claude)
+
 if [ "$modo" = evento ] && [ -z "$(orq eventos --pendentes)" ]; then
   exit 0   # outro run já consumiu os eventos
 fi

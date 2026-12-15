@@ -46,7 +46,8 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.cfg = {"jobs": os.path.join(self.tmp, "jobs.json"), "cofre": self.tmp,
-                    "estado": os.path.join(self.tmp, "state"), "dry": False}
+                    "estado": os.path.join(self.tmp, "state"), "dry": False, "git": False,
+                    "hub": "pc"}
         os.makedirs(self.cfg["estado"])
 
     def tearDown(self):
@@ -84,8 +85,7 @@ class TestCancel(Base):
         self.assertEqual(self.main(["cancel", "bohr", "4242", "--motivo", "SCF divergindo"], R), 0)
         self.assertTrue(R.chamou("qdel 4242"))
         self.assertEqual(registro.carregar_jobs(self.cfg["jobs"])[0]["estado"], "cancelado")
-        with open(os.path.join(self.cfg["estado"], "acoes.log")) as fh:
-            self.assertIn("SCF divergindo", fh.read())
+        self.assertIn("SCF divergindo", orq.ler_acoes(self.cfg))
 
 
 class TestSubmit(Base):
@@ -114,6 +114,31 @@ class TestSubmit(Base):
         self.assertEqual(self.main(self.ARGS, R), 2)
         self.assertTrue(R.chamou("scancel 4242"))
         self.assertEqual(registro.carregar_jobs(self.cfg["jobs"]), [])
+
+    def test_submit_recusa_pasta_com_job_ativo(self):
+        d = "/home/users/roarj/work_vasp/nacoo2/paw_pbe_2xENMAX_stress"
+        R = RunnerFake({"pwd -P": (0, d + "\n"), "WorkDir": (0, "777|%s\n" % d)})
+        self.assertEqual(self.main(self.ARGS, R), 2)
+        self.assertFalse(R.chamou("sbatch"))
+        self.assertIn("777", self.saida)
+
+    def test_submit_pbs_recusa_workdir_ativo_com_quebra_de_linha(self):
+        d = "/home/des01/zacarias/roarj/work_cp2k/azo/opt_dzvp_pbe"
+        qf = ("Job Id: 1.bohr\n    job_state = R\n    Variable_List = PBS_O_HOME=/h,PBS_O_WO\n"
+              "\tRKDIR=%s,PBS_O_HOST=bohr\n" % d)
+        R = RunnerFake({"pwd -P": (0, d + "\n"), "PBS_O_WORKDIR": (0, qf)})
+        args = ["submit", "bohr", "~/work_cp2k/azo/opt_dzvp_pbe", "job.sh", "--projeto", "azo",
+                "--codigo", "cp2k", "--etapa", "opt"]
+        self.assertEqual(self.main(args, R), 2)
+        self.assertFalse(R.chamou("qsub"))
+
+    def test_submit_commita_cofre(self):
+        self.cfg["git"] = True
+        R = RunnerFake({"sbatch": (0, "Submitted batch job 4242\n"),
+                        "scontrol": (0, SCONTROL_OK), "diff --cached --quiet": (1, "")})
+        self.assertEqual(self.main(self.ARGS, R), 0)
+        self.assertTrue(R.chamou("git -C %s commit" % self.tmp))
+        self.assertTrue(R.chamou("git -C %s push" % self.tmp))
 
     def test_submit_pbs_jobid_e_mail(self):
         args = ["submit", "bohr", "~/work_cp2k/azo/opt_dzvp_pbe", "job.sh", "--projeto", "azo",
@@ -226,7 +251,8 @@ class TestCriterio(Base):
 
 class TestEventos(Base):
     def test_pendentes_e_consumir(self):
-        ev = os.path.join(self.cfg["estado"], "eventos.jsonl")
+        ev = orq.eventos_path(self.cfg)
+        os.makedirs(os.path.dirname(ev), exist_ok=True)
         with open(ev, "w") as fh:
             for i in ("a", "b"):
                 fh.write(json.dumps({"id": i, "tipo": "fim"}) + "\n")
@@ -234,6 +260,8 @@ class TestEventos(Base):
         self.main(["eventos", "--pendentes"], RunnerFake())
         ids = [json.loads(l)["id"] for l in self.saida.splitlines() if l.strip()]
         self.assertEqual(ids, ["b"])
+        with open(ev) as fh:            # arquivo guarda só pendentes
+            self.assertEqual([json.loads(l)["id"] for l in fh], ["b"])
 
 
 if __name__ == "__main__":
