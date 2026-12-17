@@ -167,3 +167,4 @@ Com pares ±u do phonopy já calculados, usar só um lado (menos F0) reproduziu 
 - Erro `number of potentials on File POTCAR incompatible with number of species INCAR : 4 POTCAR: 3` (bazrs3, 4131675): o POTCAR não tinha o Ca. Não é física nem convergência.
 - Regra (usuário): o POTCAR precisa ter o MESMO número de espécies do INCAR e a MESMA ORDEM da linha de espécies do POSCAR. Ordem trocada não dá erro: o VASP roda com o potencial errado.
 - Em lote/array com um POTCAR compartilhado por symlink: conferir antes de lançar `grep TITEL POTCAR` contra `sed -n 6p POSCAR` em todos os frames (bazrs3 AL6: Ba Zr S Ca nos 40, OK).
+- (2026-12-17) Picasso `cpu_partition` AMD: `sr` = 450 GB, `bl` = 1,9 TB; escolher por `--mem` (>450G força `bl`). Nd_Ag 112 at., 829 eV, KPAR=4, ALGO=All estourou 400G em 61 s (job 4046023); `--mem=1500G` (cobrança só CPU). Após OOM, limpar FAILED e WAVECAR vazio antes de resubmeter.
