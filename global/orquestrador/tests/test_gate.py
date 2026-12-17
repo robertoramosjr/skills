@@ -51,6 +51,18 @@ class TestGate(unittest.TestCase):
     def test_script_completo_passa(self):
         self.assertEqual(checar("coaraci", S_OK, D, {}), [])
 
+    def test_orfao_reprova(self):
+        src = "source ~/skills/global/job_watchdog.sh"
+        for ruim in (S_OK + "setsid ./x &\n", S_OK + "nohup ./x &\n",
+                     S_OK.replace(src, "source ../job_watchdog.sh"), S_OK + "run_watched() {\n:\n}\n"):
+            self.assertIn("ORFAO", regras(checar("coaraci", ruim, D, {})))
+
+    def test_orfao_aceita_variantes(self):
+        src = "source ~/skills/global/job_watchdog.sh"
+        for bom in ('source "$HOME/skills/global/job_watchdog.sh"', ". $HOME/skills/global/job_watchdog.sh",
+                    src + "\n# antes usava setsid"):
+            self.assertEqual(checar("coaraci", S_OK.replace(src, bom), D, {}), [])
+
     def test_slurm_mail_end_fail_reprova(self):
         self.assertIn("MAIL", regras(checar("harpia", S_OK.replace("=ALL", "=END,FAIL"), D, {})))
 

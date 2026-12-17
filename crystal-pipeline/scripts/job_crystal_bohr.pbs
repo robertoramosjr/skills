@@ -1,7 +1,9 @@
 #!/bin/bash
 # job_crystal_bohr.pbs -- CRYSTAL23 on bohr (PBS). Porte do job_crystal.sh (harpia/SLURM).
 # Runs one or MANY run dirs in one allocation: converged dirs are skipped, an interrupted OPTGEOM/FREQCALC
-# is restarted, and the job resubmits itself (qsub) when the walltime left is below the margin.
+# is restarted. When the walltime left is below the margin the job STOPS and writes `RESUBMIT_PENDING` (dirs left) in
+# the submit dir: send it again with `orq submit` (rule: jobs only through orq, else they escape jobs.json).
+# AUTORESUB=1 restores the old self-qsub (unregistered; only with the user's ok).
 #
 # Usage (PBS has no positional args: everything goes by -v; DIRS separated by spaces):
 #   qsub -v DIRS="runs/a runs/b" ~/skills/crystal-pipeline/scripts/job_crystal_bohr.pbs
@@ -18,6 +20,8 @@
 #PBS -l nodes=1:ppn=40
 #PBS -l walltime=72:00:00
 #PBS -j oe
+#PBS -M robeerto.aguiar.ramos@gmail.com
+#PBS -m abe
 # no `set -u`: bash 4.2 (CentOS 7) fails on empty arrays under it
 LEFT=()
 cd "${PBS_O_WORKDIR:-$PWD}"
@@ -60,10 +64,14 @@ add_before_end() {  # $1 = keyword line, put before the last END of INPUT (once)
 resubmit() {   # $@ = dirs still pending
   local pend="$*" name=${PBS_JOBNAME:-crystal} wt
   wt=$(printf '%02d:%02d:00' $(( WALL_MIN / 60 )) $(( WALL_MIN % 60 )))
-  echo "[resubmit] $(remaining_min) min left: qsub again with: $pend"
   cd "$SUBMIT_DIR"
+  if [ "${AUTORESUB:-0}" != 1 ]; then
+    printf '%s\n' "$@" > RESUBMIT_PENDING
+    echo "[resubmit] $(remaining_min) min left: stopped, pending in $SUBMIT_DIR/RESUBMIT_PENDING: $pend (orq submit)"; exit 4
+  fi
+  echo "[resubmit] $(remaining_min) min left: qsub again with: $pend"
   if qsub -N "$name" -q "${PBS_QUEUE:-par40}" -l nodes=1:ppn="$NCORE" -l walltime="$wt" \
-       -v DIRS="${pend// /:}",PACK="$PACK",LAYOUT="$LAYOUT",PROPS="$PROPS",WALL_MIN="$WALL_MIN",MARGIN_MIN="$MARGIN_MIN",CUT_MIN="$CUT_MIN",SELF="$SELF" "$SELF"; then exit 0
+       -v DIRS="${pend// /:}",PACK="$PACK",LAYOUT="$LAYOUT",PROPS="$PROPS",WALL_MIN="$WALL_MIN",MARGIN_MIN="$MARGIN_MIN",CUT_MIN="$CUT_MIN",SELF="$SELF",AUTORESUB=1 "$SELF"; then exit 0
   else echo "RESUBMIT FAILED (qsub unavailable from the node?): rerun by hand: qsub -v DIRS=\"$pend\" $SELF"; exit 3; fi
 }
 
@@ -121,7 +129,7 @@ for d in ${DIRS//:/ }; do
 done
 echo "job=${PBS_JOBID:-local} node=$(hostname) layout=$LAYOUT ncore=$NCORE pack=$PACK nthr=$NTHR wall=${WALL_MIN}min dirs=${#LIST[@]} $(date)"
 
-PEND=()
+PEND=(); rm -f "$SUBMIT_DIR/RESUBMIT_PENDING"
 for d in "${LIST[@]}"; do if [ "$PROPS" = 1 ] || ! is_done "$d"; then PEND+=("$d"); else echo "skip $d (converged)"; fi; done
 
 while [ ${#PEND[@]} -gt 0 ]; do

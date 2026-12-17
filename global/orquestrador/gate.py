@@ -132,11 +132,25 @@ def _pasta(d):
     return []
 
 
+def _orfao(texto):
+    """Programa fora da sessão do job sobrevive ao kill de walltime/qdel (bohr 367615, 2026-12-17)."""
+    f = []
+    if re.search(r"(?m)^[^#\n]*(?<![\w-])(setsid|nohup|disown)(?![\w-])", texto):
+        f.append("ORFAO: setsid/nohup/disown no job deixa processo vivo após o kill; usar só run_watched")
+    for m in re.finditer(r"(?m)^[^#\n]*(?:\bsource|(?<!\S)\.)\s+(\S*job_watchdog\.sh)", texto):
+        if not re.search(r"skills/global/job_watchdog\.sh$", m.group(1).strip("\"'")):
+            f.append("ORFAO: cópia local do watchdog (%s); usar ~/skills/global/job_watchdog.sh" % m.group(1))
+    if re.search(r"(?m)^\s*(function\s+run_watched\b|run_watched\s*\(\))", texto):
+        f.append("ORFAO: run_watched embutido no job; usar ~/skills/global/job_watchdog.sh")
+    return f
+
+
 def checar(cluster, texto, d, arquivos, legado=False):
     ops = _opcoes_slurm(texto)
     falhas = _mail(cluster, texto, ops)
     if not re.search(r"(?m)^[^#\n]*\brun_watched\b", texto):
         falhas.append("WATCHDOG: programa deve rodar via run_watched (job_watchdog.sh)")
+    falhas += _orfao(texto)
     if cluster == "coaraci":
         falhas += _coaraci(ops)
     falhas += _turbomole(texto, arquivos)
