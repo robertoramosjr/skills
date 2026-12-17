@@ -162,3 +162,8 @@ Com pares ±u do phonopy já calculados, usar só um lado (menos F0) reproduziu 
 ## 2026-12-11 — restart de AIMD Langevin e exit code do job.sh
 - Restart (`MDALGO=3`) com o mesmo `RANDOM_SEED` no INCAR repete o ruído estocástico a cada segmento: antes de cada restart, copiar o último `RANDOM_SEED` do `REPORT` para o INCAR.
 - Script que termina em `[ cond ] && touch DONE` sai com 1 quando a condição é falsa: `sacct` mostra FAILED num segmento bom e `afterok` quebra a cadeia. Usar `if …; then …; fi; exit 0`.
+
+## 2026-12-17 — POTCAR: contagem e ORDEM das espécies
+- Erro `number of potentials on File POTCAR incompatible with number of species INCAR : 4 POTCAR: 3` (bazrs3, 4131675): o POTCAR não tinha o Ca. Não é física nem convergência.
+- Regra (usuário): o POTCAR precisa ter o MESMO número de espécies do INCAR e a MESMA ORDEM da linha de espécies do POSCAR. Ordem trocada não dá erro: o VASP roda com o potencial errado.
+- Em lote/array com um POTCAR compartilhado por symlink: conferir antes de lançar `grep TITEL POTCAR` contra `sed -n 6p POSCAR` em todos os frames (bazrs3 AL6: Ba Zr S Ca nos 40, OK).
