@@ -1,3 +1,6 @@
 
 ## 2026-12-16 — `WFN_RESTART_FILE_NAME` pertence a `&DFT`, não a `&SCF`
 `[ABORT] found an unknown keyword WFN_RESTART_FILE_NAME in section SCF` (bohr 367633, input_parsing.F:253). Usar `SCF_GUESS RESTART` em `&SCF` e `WFN_RESTART_FILE_NAME <arq>` diretamente em `&DFT`.
+
+## 2026-12-17 — SCF de radical (UKS, dubleto) com smearing: cortar ALPHA do Broyden não resolve; não reusar o `.wfn` de um SCF que derivou
+`trans_mol` (meia-ponte –SH trans, tiil, bohr 367605/367634): ALPHA 0.1 e 0.05 deram a mesma assinatura (resíduo ~2e-4 e platô em ~100–600 passos, depois deriva para 1e-2 e a energia vaga ~5e-2 Ha) → `SCF run NOT converged` aos 1500. A amplitude do mixing não é a causa (hipótese: 3p do S quase degenerados + ocupação fracionária sob FERMI_DIRAC 300 K + histórico ruim do Broyden). O `-RESTART.wfn` gravado ao fim do SCF que derivou é pior que o start inicial; guardar o `.wfn` do platô, não o do último passo. Antes de trocar para OT conferir `Electronic entropic energy` do par (cis tinha −TS = −45 meV): OT fixa estado inteiro e muda a física frente ao irmão com smearing.
