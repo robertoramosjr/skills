@@ -120,6 +120,16 @@ class TestGate(unittest.TestCase):
         s = S_OK.replace("mpirun -np 48 vasp_std", "jobex -ri -c 800")
         self.assertEqual(checar("access", s, D, {"control": "$scfiterlimit 1500"}), [])
 
+    def test_tm_pkill_jobex_nao_conta(self):
+        s = S_OK + "trap 'pkill -TERM -u $USER -x jobex' TERM\n"
+        self.assertEqual(checar("access", s, D, {}), [])
+        s = S_OK.replace("mpirun -np 48 vasp_std", "jobex -ri -c 200") + "pkill -x jobex\n"
+        self.assertIn("TURBOMOLE", regras(checar("access", s, D, {})))
+
+    def test_pasta_legada_sh_bohr(self):
+        d = "~/work_turbomole/azobenzeno/sh_bohr/trans425/_run_01"
+        self.assertEqual(checar("access", S_OK, d, {}), [])
+
     def test_pasta_fora_do_padrao(self):
         self.assertIn("PASTA", regras(checar("access", S_OK, "~/scratch/teste", {})))
 

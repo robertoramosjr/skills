@@ -104,7 +104,8 @@ def _turbomole(texto, arquivos):
         m = re.search(r"\$scfiterlimit\s+(\d+)", control)
         if not m or int(m.group(1)) < 1500:
             f.append("TURBOMOLE: control precisa de $scfiterlimit 1500")
-    for m in re.finditer(r"(?m)^[^#\n]*\bjobex\b([^\n]*)", texto):
+    # linhas que só matam/procuram processo (pkill/pgrep/kill) não rodam jobex
+    for m in re.finditer(r"(?m)^(?![^#\n]*\b(?:pkill|pgrep|kill)\b)[^#\n]*\bjobex\b([^\n]*)", texto):
         c = re.search(r"-c\s+(\d+)", m.group(1))
         if not c or int(c.group(1)) < 800:
             f.append("TURBOMOLE: jobex precisa de -c 800")
@@ -112,6 +113,8 @@ def _turbomole(texto, arquivos):
 
 
 VASP_CALC = re.compile(r"^paw_[^_/]+_(2x|1\.125x)ENMAX_[A-Za-z0-9-]+(_OK)?$")
+# pastas legadas aceitas (decisão do usuário 2026-12-17): SH nativo do azobenzeno na Bohr
+PASTAS_LEGADAS = {("turbomole", "sh_bohr")}
 OUTRO_CALC = re.compile(r"^[a-z0-9-]+_[^_/]+_[^_/]+(_OK)?$")
 
 
@@ -120,7 +123,7 @@ def _pasta(d):
     if not m:
         return ["PASTA: fora de work_<codigo>/<material>/<calculo> (%s)" % d]
     codigo, calc = m.group(1), m.group(3)
-    if calc.startswith("_"):
+    if calc.startswith("_") or (codigo, calc) in PASTAS_LEGADAS:
         return []
     padrao = VASP_CALC if codigo == "vasp" else OUTRO_CALC
     if not padrao.match(calc):
