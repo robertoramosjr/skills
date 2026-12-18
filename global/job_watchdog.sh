@@ -16,6 +16,9 @@
 #                      passo legítimo escreve menos que isso (SCF de >250 átomos, LOBSTER, aoforce).
 #   WATCHDOG_GRACE_SEC carência inicial antes de contar (setup/leitura de WAVECAR), padrão 900.
 #   WATCHDOG_POLL_SEC  intervalo, padrão min(60, IDLE/4).
+#   WATCHDOG_DEPTH     profundidade do mtime observado em $WATCHDOG_DIR, padrão 1 (só o diretório).
+#                      Subir (ex. 2) para programas que escrevem em subpastas (scan TM: stre_X/).
+#                      Corrige falso STALLED (1483 luminol, 2026-12-17).
 #   WATCHDOG_LOG       arquivo de log (padrão ./watchdog.log).
 #   WATCHDOG_DIR       diretório observado (padrão $PWD no momento da chamada).
 # Não cobre deadlock em que o programa continua escrevendo; só inatividade de saída.
@@ -42,7 +45,7 @@ _rw_kill() {
 run_watched() {
   local idle=${WATCHDOG_IDLE_SEC:-2700} grace=${WATCHDOG_GRACE_SEC:-900}
   local poll=${WATCHDOG_POLL_SEC:-$(( idle/4 < 60 ? (idle/4 > 0 ? idle/4 : 1) : 60 ))}
-  local dir=${WATCHDOG_DIR:-$PWD} log=${WATCHDOG_LOG:-$PWD/watchdog.log}
+  local dir=${WATCHDOG_DIR:-$PWD} log=${WATCHDOG_LOG:-$PWD/watchdog.log} depth=${WATCHDOG_DEPTH:-1}
   local pid last now t0 rc old spid _rw_sig='' lanca
   t0=$(date +%s)
   lanca=(setsid)
@@ -66,7 +69,7 @@ run_watched() {
     kill -0 "$pid" 2>/dev/null || break
     now=$(date +%s)
     (( now - t0 < grace )) && continue
-    last=$(find "$dir" -maxdepth 1 -type f ! -name STALLED -printf '%T@\n' 2>/dev/null | sort -n | tail -1)
+    last=$(find "$dir" -maxdepth "$depth" -type f ! -name STALLED -printf '%T@\n' 2>/dev/null | sort -n | tail -1)
     last=${last%.*}; last=${last:-$t0}
     if (( now - last > idle )); then
       echo "$(date '+%F %T') STALLED: sem escrita em $dir há $(( (now-last)/60 )) min (limite $((idle/60)) min); matando grupo $pid de: $*" >> "$log"
