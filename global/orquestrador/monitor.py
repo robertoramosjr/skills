@@ -255,6 +255,13 @@ def main():
     hub = cfg_padrao()["hub"]
     novos = tick(time.time(), subprocess.run, lambda: _disparar(hub))   # exceção → sem ping → dead-man avisa
     print("tick ok: %d evento(s)" % len(novos))
+    try:   # submissões condicionais à vaga na fila (no-op sem 00_State/orq_submissoes.json)
+        import submissoes
+        feitos = submissoes.processar(cfg_padrao())
+        if feitos:
+            print("submissoes: %s" % feitos)
+    except Exception as e:   # nunca derruba o tick nem o ping do dead-man
+        print("submissoes: erro %s" % e)
     url = os.environ.get("HC_PING_URL")
     if url:
         subprocess.run(["curl", "-fsS", "-m", "10", "--retry", "3", "-o", "/dev/null", url])

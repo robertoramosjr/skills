@@ -36,3 +36,7 @@ PC seg–sex 08:30–17:00, access fora; quem age: `orq lider` (concessão em `~
 - Sessão `orq-rc` não pode herdar `CLAUDE_CODE_OAUTH_TOKEN` (Remote Control exige login claude.ai). 1ª execução pede confiança na pasta (`~/cofre`) e, no PC, o diálogo do Chrome.
 - bohr sem chave GitHub: `~/skills` só atualiza por HTTPS (`orq.PULL_SKILLS`). access: `/usr/bin/python3` é 3.6 → `ORQ_PATH_EXTRA` com o 3.12 do grid.
 - `instalar.sh` sem crontab prévio + `set -e`: `grep -v` vazio abortava; bit +x tem de estar no git (senão o repo fica sujo e o headless não faz pull).
+
+## Submissões condicionais `~/cofre/00_State/orq_submissoes.json` (2026-12-18, `submissoes.py`)
+`{"versao":1,"itens":[{id, cluster, fila, limite, projeto, codigo, etapa, dir, script, saida, vigiar, recusou_com, erro}]}`.
+O tick do monitor (20 min, sem LLM, hub líder) conta os jobs do usuário na `fila` (`qstat -u`) e, havendo vaga, roda `orq submit` (gate intacto), item a item, na ordem. Submetido sai da fila; com a fila vazia o arquivo é apagado (mecanismo inerte). Recusa do qsub por limite de grupo grava `recusou_com` (só retenta com contagem menor); recusa do gate/pós-check marca `erro`, avisa urgente e NÃO prende o item seguinte. Testes: `tests/test_submissoes.py`.
