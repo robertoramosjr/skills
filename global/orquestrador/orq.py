@@ -278,6 +278,12 @@ def cmd_submit(a, cfg, runner):
     m = re.search(r"Submitted batch job (\d+)", out) or re.search(r"^(\d+)\.\S+", out, re.M)
     if rc != 0 or not m:
         print("ERRO submit: %s" % out.strip())
+        if cfg.get("enfileirar", True) and "Maximum number of jobs" in out:
+            import submissoes   # limite de jobs do grupo: não é falha, entra sozinho quando houver vaga
+            r = submissoes.enfileirar(cfg, a, out, runner)
+            print("ENFILEIRADO (%s): o monitor submete sozinho quando houver vaga; nada a fazer."
+                  % r)
+            return 3
         return 1
     jobid = m.group(1)
     job["jobid"] = jobid                     # registra JÁ: nada submetido fica fora do registro

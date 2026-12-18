@@ -53,6 +53,28 @@ def contar(cluster, fila, runner):
     return n
 
 
+def enfileirar(cfg, a, saida_qsub="", runner=subprocess.run):
+    """Põe o submit recusado por limite de grupo na fila (idempotente por cluster+dir+script).
+    `a` = argumentos do `orq submit`. Devolve 'novo' ou 'já estava'."""
+    p = caminho(cfg)
+    m = re.search(r"in queue (\S+)", saida_qsub)     # "...already in queue par40"
+    fila = m.group(1) if m else "par40"
+    it = {"id": "%s-%s" % (a.projeto, a.etapa), "cluster": a.cluster, "fila": fila,
+          "limite": LIMITE_PADRAO, "projeto": a.projeto, "codigo": a.codigo, "etapa": a.etapa,
+          "dir": a.dir, "script": a.script, "saida": a.saida or "", "vigiar": a.vigiar}
+    with trava(cfg, "lock.submissoes"):
+        dados = _ler(p) or {"versao": 1, "itens": []}
+        if any(i["cluster"] == it["cluster"] and i["dir"] == it["dir"]
+               and i["script"] == it["script"] for i in dados["itens"]):
+            return "já estava"
+        dados["itens"].append(it)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        _gravar(p, dados)
+    orq._log(cfg, "ENFILEIRADO %s %s/%s (limite de grupo)" % (it["cluster"], it["projeto"], it["etapa"]))
+    sincronizar_cofre(cfg, "orq submissoes: enfileirado %s" % it["id"], runner)
+    return "novo"
+
+
 def _submeter(it, runner, cfg):
     """`orq submit` do item. Devolve (rc, saída)."""
     argv = ["submit", it["cluster"], it["dir"], it["script"], "--projeto", it["projeto"],
@@ -63,7 +85,7 @@ def _submeter(it, runner, cfg):
         argv += ["--vigiar", it["vigiar"]]
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
-        rc = orq.main(argv, runner=runner, cfg=cfg)
+        rc = orq.main(argv, runner=runner, cfg=dict(cfg, enfileirar=False))
     return rc, buf.getvalue()
 
 

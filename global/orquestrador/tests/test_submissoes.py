@@ -119,6 +119,16 @@ class T(unittest.TestCase):
         self.assertEqual(self.roda(qstat(0), []), [])
         self.assertEqual(len(self.lida()), 1)
 
+    def test_orq_submit_enfileira_no_limite_de_grupo(self):
+        import argparse
+        a = argparse.Namespace(cluster="bohr", projeto="p", codigo="cp2k", etapa="e1", dir="~/w/x",
+                               script="j.sh", saida="o.out", vigiar=None)
+        out = "qsub: Maximum number of jobs for group zacarias already in queue par40"
+        self.assertEqual(submissoes.enfileirar(self.cfg, a, out, runner_com("")), "novo")
+        self.assertEqual(submissoes.enfileirar(self.cfg, a, out, runner_com("")), "já estava")
+        it, = self.lida()
+        self.assertEqual((it["fila"], it["etapa"], it["script"]), ("par40", "e1", "j.sh"))
+
 
 if __name__ == "__main__":
     unittest.main()

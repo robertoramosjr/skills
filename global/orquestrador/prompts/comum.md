@@ -23,3 +23,4 @@ Hub duplo: este processo roda no hub líder do momento (PC seg–sex 08:30–17:
 
 ## Ao terminar (sempre)
 `orq status --render` → `python3 ~/cofre/tools/cofre.py check` → `bash ~/cofre/tools/budget.sh` (verde) → `orq sincronizar "orq <modo> <data>" <cada arquivo do cofre que você editou, relativo ao cofre>` (única via de commit/push do cofre; registro, planos, eventos, running_jobs e decisoes já vão sozinhos; nunca o cofre inteiro, o usuário pode estar editando; exit 1 = sincroniza na próxima, não insista). Se mudou skill (`references/`), `git -C ~/skills add`, `commit`, `push` (sem force). Resposta final: 3–6 linhas do que fez.
+- `orq submit` com saída `ENFILEIRADO` (rc 3) = limite de jobs do grupo no PBS: o job já está na fila de submissões e o monitor o submete sozinho quando houver vaga. Não é erro: não repita, não use `orq montar` para isso, não avise como problema; no relatório conte como "enfileirado".
