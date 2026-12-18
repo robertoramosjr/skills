@@ -21,7 +21,9 @@ orq lider --minutos 75 >/dev/null || exit 0   # hub duplo: só o líder roda (co
 
 # pull: nunca mexe em rebase/merge que não seja deste script
 if emcurso "$COFRE"; then avisa "orq $modo: rebase/merge em curso em $COFRE — resolver à mão"; exit 1; fi
-if ! out=$(git -C "$COFRE" pull --rebase --autostash -q 2>&1); then
+# lock.git: o mesmo do monitor e do sincronizar_cofre; pulls concorrentes no mesmo clone
+# disputam o FETCH_HEAD → "fatal: Cannot rebase onto multiple branches."
+if ! out=$(flock -w 150 "$E/lock.git" git -C "$COFRE" pull --rebase --autostash -q 2>&1); then
   emcurso "$COFRE" && git -C "$COFRE" rebase --abort >/dev/null 2>&1   # só o que ESTE pull abriu
   avisa "orq $modo: conflito git em $COFRE — resolver à mão (${out:0:120})"
   exit 1
@@ -33,7 +35,7 @@ fi
 S=$HOME/skills
 if [ "$(git -C "$S" rev-parse --abbrev-ref HEAD 2>/dev/null)" = main ] && ! emcurso "$S" \
    && [ -z "$(git -C "$S" status --porcelain 2>/dev/null)" ]; then
-  git -C "$S" pull --rebase -q >/dev/null 2>&1 || { emcurso "$S" && git -C "$S" rebase --abort >/dev/null 2>&1; }
+  flock -w 150 "$E/lock.git" git -C "$S" pull --rebase -q >/dev/null 2>&1 || { emcurso "$S" && git -C "$S" rebase --abort >/dev/null 2>&1; }
 fi   # skills fora da main/sujo: não puxa (é trabalho do usuário)
 cd "$COFRE" || exit 1
 
