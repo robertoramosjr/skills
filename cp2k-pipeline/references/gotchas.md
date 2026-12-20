@@ -6,3 +6,6 @@
 `trans_mol` (meia-ponte –SH trans, tiil, bohr 367605/367634): ALPHA 0.1 e 0.05 deram a mesma assinatura (resíduo ~2e-4 e platô em ~100–600 passos, depois deriva para 1e-2 e a energia vaga ~5e-2 Ha) → `SCF run NOT converged` aos 1500. A amplitude do mixing não é a causa (hipótese: 3p do S quase degenerados + ocupação fracionária sob FERMI_DIRAC 300 K + histórico ruim do Broyden). O `-RESTART.wfn` gravado ao fim do SCF que derivou é pior que o start inicial; guardar o `.wfn` do platô, não o do último passo. Antes de trocar para OT conferir `Electronic entropic energy` do par (cis tinha −TS = −45 meV): OT fixa estado inteiro e muda a física frente ao irmão com smearing.
 
 - **2026-12-19:** `FIXED_MAGNETIC_MOMENT` pertence a `&SCF/&SMEAR`, não a `&DFT` (abort "unknown keyword in section DFT", bohr 367681).
+
+## 2026-12-19 — resubmeter na mesma pasta: `.out` antigo faz o job "terminar ok" sem rodar
+Função `step()` que pula quando já há `PROGRAM ENDED` no `.out` (bohr 367687, `cis_mol`): o job saiu sem rodar o CP2K e o critério por texto deu ok no arquivo de 4 dias antes. Ao refazer um cálculo com input alterado, mover antes `.out`/`.wfn`/`.pdos`/`.dos` do mesmo PROJECT e incluir no critério uma linha que só o run novo imprime (ex.: `Fixed magnetic moment set to:`).
