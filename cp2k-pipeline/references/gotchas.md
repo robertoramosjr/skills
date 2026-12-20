@@ -12,3 +12,6 @@ Função `step()` que pula quando já há `PROGRAM ENDED` no `.out` (bohr 367687
 
 ## 2026-12-20 — NEGF com 40 ranks MPI estoura a memória do nó (SIGKILL sem mensagem do CP2K)
 Ponte Au–azo–Au (100 átomos, 22×22×86,6 Å, `NPROC_POINT 1`, bohr 367691): o DFT do contato convergiu e o job morreu logo depois, `KILLED BY SIGNAL: 9` em todos os ranks, nó de 214 GB. Watchdog não dispara. Tentativa (367694, resultado ainda pendente): 10 MPI × 4 OpenMP (`I_MPI_PIN_DOMAIN=omp`, `mpirun -np 10`). Ao resubmeter, mover o `.out` antigo.
+
+## 2026-12-20 — Bohr multi-nó: `shm:ofa` não existe no Intel MPI 2021.10
+Usar `I_MPI_FABRICS=shm:ofi` (teste de 2 ranks no login: "shm:ofa fabric is unknown or has been removed"). `mpirun hostname` não chama `MPI_Init` e não valida o fabric; usar `IMB-MPI1`. `I_MPI_HYDRA_BOOTSTRAP=pbsdsh` falhou no nó remoto (367698, `unable to run bstrap_proxy`); alternativa `rsh` + `I_MPI_HYDRA_BOOTSTRAP_EXEC=/opt/pbs/bin/pbs_tmrsh` em teste (367699).
