@@ -204,3 +204,5 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 - (2026-12-17, bohr 367652, MgO PBE SMEAR 0,01) `NUMGRATO` custa 2N+1 SCFs (N sem as translações) e, com SMEAR, deriva **E0 = (E+F)/2**, não F: a força de Mermin é −dF/dR, refazer a diferença finita com `FREE ENERGY (F)` de cada SCF. Com `MAXCYCLE 1` sai 1 ponto completo e termina em `OPT END - FAILED`/`GEOMETRY OPTIMIZATION FAILED`; validar por `SYMMETRY ALLOWED FORCES (NUMERICAL)`.
 
 - **2026-12-19:** ao mover resíduo de job com `EXTERNAL`, deixar (ou copiar de volta) o `fort.34` no dir principal; senão `EXTRN GEOMETRY DATA FILE NOT FOUND` (bohr 367678).
+
+- **(2026-12-20, bohr 367695) INPUT escrito à mão com `RESTART` sem `OPTINFO.DAT`** aborta em 5 s (`RESTART FILE OPTINFO.DAT NOT FOUND`). Para otimização nova partindo da densidade anterior: `EXTERNAL` (fort.34) + `GUESSP` no bloco SCF (fort.20), sem `RESTART`. `RESTART` só retoma o otimizador (`OPTINFO.DAT`).
