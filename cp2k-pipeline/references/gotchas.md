@@ -18,3 +18,6 @@ Usar `I_MPI_FABRICS=shm:ofi` (teste de 2 ranks no login: "shm:ofa fabric is unkn
 
 ## 2026-12-20 — NEGF: `double free or corruption` em `simpsonrule_release` (CP2K 2026.2)
 Dois contatos de Au iguais com `REFINE_FERMI_LEVEL` em bias zero saíram com E_F diferentes (8 meV), o que liga a integral fora do equilíbrio (`negf_add_rho_nonequiv`); ela não converge em `INTEGRATION_MAX_POINTS` e o release libera duas vezes as matrizes compartilhadas entre subintervalos (bohr 367701, SIGNAL 6, após o passo 2 do V shift). Contorno: mesmo `FERMI_LEVEL` [hartree] explícito nos dois `&CONTACT`, sem `REFINE_FERMI_LEVEL` (367702, resultado ainda pendente). Só tirar o REFINE não basta: o código continua calculando E_F por contato. Usar `ulimit -c 0` (cores de ~7 GB).
+
+## 2026-12-20 — NEGF: `FROM_ENERGY`/`TILL_ENERGY` de `&TRANSMISSION`/`&DOS` são absolutas
+Não são relativas ao E_F (`negf_print_transmission`, CP2K 2026.2). Au tem E_F ≈ −4,7 eV: centrar a janela no E_F do contato antes de submeter (ponte Au–azo: −7,73 a −1,73 eV).
