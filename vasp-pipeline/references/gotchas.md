@@ -168,3 +168,6 @@ Com pares ±u do phonopy já calculados, usar só um lado (menos F0) reproduziu 
 - Regra (usuário): o POTCAR precisa ter o MESMO número de espécies do INCAR e a MESMA ORDEM da linha de espécies do POSCAR. Ordem trocada não dá erro: o VASP roda com o potencial errado.
 - Em lote/array com um POTCAR compartilhado por symlink: conferir antes de lançar `grep TITEL POTCAR` contra `sed -n 6p POSCAR` em todos os frames (bazrs3 AL6: Ba Zr S Ca nos 40, OK).
 - (2026-12-17) Picasso `cpu_partition` AMD: `sr` = 450 GB, `bl` = 1,9 TB; escolher por `--mem` (>450G força `bl`). Nd_Ag 112 at., 829 eV, KPAR=4, ALGO=All estourou 400G em 61 s (job 4046023); `--mem=1500G` (cobrança só CPU). Após OOM, limpar FAILED e WAVECAR vazio antes de resubmeter.
+
+## 2026-12-20 — wrapper `.sh` cria a pasta de saída e o `.py` exige que ela não exista
+`prep_AL7.sh` fazia `mkdir -p $B/treino_AL7` (necessário para redirecionar o `prep.log`) e `prep_AL7.py` tinha `assert not os.path.exists` para a mesma pasta: o job morre em segundos e derruba a cadeia por Dependency. Se o log vai para dentro da pasta de saída, o assert não pode incluí-la (proteger as subpastas com `os.makedirs` sem `exist_ok`).
