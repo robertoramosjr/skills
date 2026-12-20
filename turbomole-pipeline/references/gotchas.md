@@ -241,4 +241,4 @@ LH⁻ PBE0/def2-TZVP: RI-K e troca exata dão -233/108/140 cm⁻¹; senex dá 15
 
 ## Retomada de scan relaxado após TIMEOUT/scancel (2026-12-20, harpia TM 8.0.1)
 - O ponto em andamento fica com `GEO_OPT_RUNNING` e o `scan_start.sh` o PULA ("something is strange. skipping...") ao resubmeter. Antes: `rm GEO_OPT_RUNNING not.converged` + `actual -r`; sem `GEO_OPT_FAILED` o ponto refaz o `define` de internas a partir da geometria atual.
-- Custo (M06-2X-D3/def2-TZVP COSMO, 8 CPU, ~30 átomos ou mais): 120–185 ciclos e ~10–13 h nos pontos finais; 11 pontos sequenciais não couberam em 72 h (estimativa 90–180 núcleo-h, real >590).
+- Custo (M06-2X-D3/def2-TZVP COSMO, 8 CPU, luminol+OH, ~22 átomos): 120–185 ciclos e ~10–13 h nos pontos finais; 11 pontos sequenciais não couberam em 72 h (estimativa 90–180 núcleo-h, real >590).
