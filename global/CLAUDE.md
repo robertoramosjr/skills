@@ -14,7 +14,7 @@ Texto integral: `~/skills/global/regras-detalhe.md`.
 ## Jobs de cluster (regras duras; texto integral e conferências em `regras-detalhe.md`)
 - coaraci: nó inteiro, 48 núcleos pedidos e USADOS (`par48-x`, `-N 1 --exclusive --mem=0`; exceção `gpu-x`).
 - E-mail em todo job (SLURM `--mail-type=ALL`; PBS `-M` e `-m abe`). Todo programa via `run_watched` (`global/job_watchdog.sh`).
-- Só `orq submit`/`orq cancel`, custo antes, depois encerrar a vez; nunca polling. Cluster novo: `~/cofre/02_Memory/meta/novo-cluster.md`.
+- Só `orq submit`/`orq cancel`; custo antes só se o cálculo ainda não foi aprovado (aprovado → submete direto), depois encerrar a vez; nunca polling. Cluster novo: `~/cofre/02_Memory/meta/novo-cluster.md`.
 
 ## Textos
 - .tex/relatórios só no PC (`~/Documentos/research/<Projeto>/…`), nunca no cluster; estrutura em `~/cofre/02_Memory/meta/estrutura-textos.md`.
