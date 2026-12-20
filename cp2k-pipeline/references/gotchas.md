@@ -9,3 +9,6 @@
 
 ## 2026-12-19 — resubmeter na mesma pasta: `.out` antigo faz o job "terminar ok" sem rodar
 Função `step()` que pula quando já há `PROGRAM ENDED` no `.out` (bohr 367687, `cis_mol`): o job saiu sem rodar o CP2K e o critério por texto deu ok no arquivo de 4 dias antes. Ao refazer um cálculo com input alterado, mover antes `.out`/`.wfn`/`.pdos`/`.dos` do mesmo PROJECT e incluir no critério uma linha que só o run novo imprime (ex.: `Fixed magnetic moment set to:`).
+
+## 2026-12-20 — NEGF com 40 ranks MPI estoura a memória do nó (SIGKILL sem mensagem do CP2K)
+Ponte Au–azo–Au (100 átomos, 22×22×86,6 Å, `NPROC_POINT 1`, bohr 367691): o DFT do contato convergiu e o job morreu logo depois, `KILLED BY SIGNAL: 9` em todos os ranks, nó de 214 GB. Watchdog não dispara. Tentativa (367694, resultado ainda pendente): 10 MPI × 4 OpenMP (`I_MPI_PIN_DOMAIN=omp`, `mpirun -np 10`). Ao resubmeter, mover o `.out` antigo.
