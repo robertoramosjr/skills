@@ -15,3 +15,6 @@ Ponte Au–azo–Au (100 átomos, 22×22×86,6 Å, `NPROC_POINT 1`, bohr 367691)
 
 ## 2026-12-20 — Bohr multi-nó: `shm:ofa` não existe no Intel MPI 2021.10
 Usar `I_MPI_FABRICS=shm:ofi` (teste de 2 ranks no login: "shm:ofa fabric is unknown or has been removed"). `mpirun hostname` não chama `MPI_Init` e não valida o fabric; usar `IMB-MPI1`. `I_MPI_HYDRA_BOOTSTRAP=pbsdsh` falhou no nó remoto (367698, `unable to run bstrap_proxy`); alternativa `rsh` + `I_MPI_HYDRA_BOOTSTRAP_EXEC=/opt/pbs/bin/pbs_tmrsh` em teste (367699).
+
+## 2026-12-20 — NEGF: `double free or corruption` em `simpsonrule_release` (CP2K 2026.2)
+Dois contatos de Au iguais com `REFINE_FERMI_LEVEL` em bias zero saíram com E_F diferentes (8 meV), o que liga a integral fora do equilíbrio (`negf_add_rho_nonequiv`); ela não converge em `INTEGRATION_MAX_POINTS` e o release libera duas vezes as matrizes compartilhadas entre subintervalos (bohr 367701, SIGNAL 6, após o passo 2 do V shift). Contorno: mesmo `FERMI_LEVEL` [hartree] explícito nos dois `&CONTACT`, sem `REFINE_FERMI_LEVEL` (367702, resultado ainda pendente). Só tirar o REFINE não basta: o código continua calculando E_F por contato. Usar `ulimit -c 0` (cores de ~7 GB).
