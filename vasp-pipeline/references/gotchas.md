@@ -171,3 +171,6 @@ Com pares ±u do phonopy já calculados, usar só um lado (menos F0) reproduziu 
 
 ## 2026-12-20 — wrapper `.sh` cria a pasta de saída e o `.py` exige que ela não exista
 `prep_AL7.sh` fazia `mkdir -p $B/treino_AL7` (necessário para redirecionar o `prep.log`) e `prep_AL7.py` tinha `assert not os.path.exists` para a mesma pasta: o job morre em segundos e derruba a cadeia por Dependency. Se o log vai para dentro da pasta de saída, o assert não pode incluí-la (proteger as subpastas com `os.makedirs` sem `exist_ok`).
+
+## 2026-12-21 — job.sh em loop: checar tempo restante antes de cada run (Ag2CrO4 Nd_Ag 112, picasso 4149290)
+- Recorrência do gotcha de 11-21: testar `[ -f STOPCAR ]` após o VASP parar por LSTOP dá falso (ele apaga o arquivo), o loop abre nova run com pouco walltime, `sleep $(( END - now - 14400 ))` fica negativo (`sleep: invalid option`) e o LSTOP sai imediato; a última run morre por TIMEOUT. Corrigir: `touch STOPPED` no timer, `[ -f STOPPED ]` no teste, e no início de `run_one` sair (resubmit) se `END-now < 21600`. DAV com dE~1e-8 nos primeiros 12 passos (NELMDL=-12) não é travamento.
