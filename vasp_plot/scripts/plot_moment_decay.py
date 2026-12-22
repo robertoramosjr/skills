@@ -14,7 +14,7 @@ def load(folder, el):
     r = list(csv.DictReader(open(f'{folder}/decay_{el}_vs_Nd_raw_data.csv')))
     return [float(x['Distancia_A']) for x in r], [float(x['Momento_uB']) for x in r]
 style(); fig, axs = plt.subplots(2, 1, figsize=(COL_W, 4.4), sharex=True, sharey=True, constrained_layout=True)
-cols = {'Ag': 'C3', 'Cr': 'C0', 'O': 'C2'}; mk = {'Ag': 's', 'Cr': 'o', 'O': '^'}
+cols = {'Ag': '#000000', 'Cr': '#FF0000', 'O': '#0000FF'}; mk = {'Ag': 's', 'Cr': 'o', 'O': '^'}  # Origin sequence
 for ax, folder, lab, tag in ((axs[0], a.top, a.top_label, '(a)'), (axs[1], a.bottom, a.bottom_label, '(b)')):
     for el in ('Ag', 'Cr', 'O'):
         x, y = load(folder, el); ax.plot(x, y, marker=mk[el], color=cols[el], ms=3, lw=0.8, label=el)

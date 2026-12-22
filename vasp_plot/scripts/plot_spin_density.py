@@ -220,7 +220,7 @@ def compose(labels, a, cwpx, chpx):
         ax = fig.add_axes([c_ / ncol, (key_mm + (nrow - 1 - r_) * hpan) / hmm, 1 / ncol, hpan / hmm])
         ax.imshow(np.asarray(Image.open(png).convert("RGB")), interpolation="none", aspect="auto")
         ax.axis("off")
-        ax.text(0.015, 0.985, f"{'abcdef'[k]})", transform=ax.transAxes, fontweight="bold", ha="left", va="top", bbox=box)
+        ax.text(0.015, 0.985, f"{'abcdefghijkl'[k]})", transform=ax.transAxes, fontweight="bold", ha="left", va="top", bbox=box)
         ax.text(0.985, 0.985, lab, transform=ax.transAxes, ha="right", va="top", bbox=box)
         ax.text(0.985, 0.015, rf"$M = {abs(M):.0f}\,\mu_B$", transform=ax.transAxes, ha="right", va="bottom", bbox=box)
     ax = fig.add_axes([0, 0, 1, key_mm / hmm])

@@ -32,7 +32,7 @@ from scipy.spatial import ConvexHull, cKDTree
 sys.path.insert(0, os.path.expanduser("~/.claude/skills/academic-figure-skill/scripts"))
 from render_structures import png_to_eps, _srgb_to_linear  # noqa: E402
 
-POVRAY = os.environ.get("POVRAY", os.path.expanduser("~/.conda/envs/render_env/bin/povray"))
+POVRAY = os.environ.get("POVRAY") or next((p for p in map(os.path.expanduser, ("~/.conda/envs/render_env/bin/povray", "~/miniconda3/envs/vasp_env/bin/povray")) if os.path.exists(p)), "povray")
 
 # (key, CONTCAR path relative to --root, label); order = panel order. Edit labels here only.
 _L = lambda t: r"$2V_{\mathrm{Ag,%s}}$" % t
