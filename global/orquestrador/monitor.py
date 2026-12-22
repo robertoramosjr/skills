@@ -14,6 +14,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import clusters  # noqa: E402
 import registro  # noqa: E402
+import cadeia  # noqa: E402
 import orq  # noqa: E402
 from orq import REMOTO, Ocupado, cfg_padrao, q, sincronizar_cofre, trava  # noqa: E402
 
@@ -220,6 +221,11 @@ def _tick(agora, runner, disparar, cfg):
     except Ocupado:
         return []        # nada gravado: o próximo tick refaz a consulta
 
+    try:
+        for a in cadeia.encadear(novos, cfg, runner):
+            print("CADEIA " + a)
+    except Exception as exc:  # não derruba o tick
+        print("CADEIA erro: %s" % exc)
     if mudancas or novos:
         sincronizar_cofre(cfg, "orq monitor: %d mudança(s), %d evento(s)"
                           % (len(mudancas), len(novos)), runner)
