@@ -51,6 +51,9 @@ CONFIG_SETS = {
         ("OO_NF", "vacancies_set2/OO_NF/CONTCAR", _L(r"OO\text{-}NF")),
         ("OO_FF", "vacancies_set2/OO_FF_RELAX/CONTCAR", _L(r"OO\text{-}FF")),
     ],
+    # set2 relaxed on the 3x3x2 mesh (2026-12-22); --root holds <cfg>/CONTCAR and the 224-atom parent CONTCAR.
+    "k332": [(c, f"{c}/CONTCAR", _L(c.replace("_", r"\text{-}"))) for c in
+             ("TT_NN", "TT_NF", "TT_FF", "TO_NN", "TO_NF", "TO_FN", "TO_FF", "OO_NN", "OO_NF", "OO_FF")],
     # earlier set of seven (Supplemental Tables S3/S5)
     "old": [(n, f"vacancies_compensation/{n}_OK/CONTCAR", _L(t)) for n, t in [
         ("Ag_T_N", "TO1"), ("Ag_TeO_N", "TO2"), ("Ag_TeO_NeF", "TO3"), ("Ag_TeO_F", "TO4"),
@@ -354,7 +357,7 @@ def compose(sel, pdir, a, cwpx, chpx, ncol, nrow):
         ax.add_patch(plt.Rectangle((0.03, 0.2175), 0.06, 0.065, fc=COL["poly"], ec=COL["poly"], alpha=0.5, lw=1.0))
         ax.text(0.13, 0.25, "O polyhedron of the vacated site", va="center", ha="left")
         ax.text(0.03, 0.12, "T: tetrahedron (Ag2), O: octahedron (Ag1)", va="center", ha="left")
-        if a.set == "set2":
+        if a.set != "old":
             ax.text(0.03, 0.03, "N: first Ag shell of Nd, F: beyond it", va="center", ha="left")
         ax.text(0.01, 0.99, f"{letters[k]})", fontweight="bold", va="top", ha="left", bbox=box)
     png = a.out + ".png"
