@@ -7,6 +7,8 @@ Conteúdo: [define](#define-e-input) · [Funcionais/TD-DFT](#funcionais-e-propri
 
 ## define e input
 
+- **`define` de camada aberta tem um prompt a mais (2026-12-22, access):** após aceitar a ocupação vem `WRITE OUT NATURAL ORBITALS? (n)`; sem responder `n`, os comandos seguintes (menu `dft`) se perdem e o `control` sai sem `$dft`, sem erro. Validar `$dft`, `$uhf` e `$jbas` no `control`. `$jbas` só aparece com `ri / on` no `define`. Ex.: `scripts/setup_dscf_ip_ea.py`.
+
 - **Dois prompts em branco no início**, não um: "skip reading defaults from another control file" e depois "INPUT TITLE". Mandar só um desloca todo o resto e consome `a coord` como título → "NO ATOMS, NO MOLECULE" (que não é problema do formato do coord).
 - Geometria (`a <file>`, `*`): responder `no` para coordenadas internas se o estudo é em Cartesianas (convenção do Paper 1).
 - Trocar base: `b` → `all def2-SVP`; "change atomic attribute data" = `y`; 1 confirmação "skip to library" por elemento; 9× `d` (jbas/jkbas/cbas × c,h,n); mos antigos inválidos → `y` + `eht`. `$rik`/`$jkbas` **sobram** → `sed -i '/^\$rik/d;/^\$jkbas/d'`.
