@@ -253,3 +253,7 @@ LH⁻ PBE0/def2-TZVP: RI-K e troca exata dão -233/108/140 cm⁻¹; senex dá 15
 
 ## Reaproveitar `control` depois de acrescentar átomos (2026-12-23, harpia, T6-aguas)
 - Copiar o `control` de um TS e só trocar o `coord` (+1 H2O) não funciona: `$rundimensions natoms`, `$alpha/$beta shells` e os orbitais são do sistema antigo; `ridft` aborta ("did not provide proper UHF start orbitals") e o job sai como "fim". Mudou o número de átomos → `define` de novo. Antes do `sbatch`: conferir `natoms` = linhas do `coord` e que os arquivos `alpha`/`beta` existem.
+
+## Acrescentar átomos a um `control` UHF pronto (2026-12-23, luminol T6-aguas, harpia 1519)
+- Copiar o `control` e só acrescentar átomos ao `coord` (ex.: H2O explícita) deixa `natoms`, `$alpha/$beta shells` e MOs do sistema antigo. Sem os arquivos `alpha`/`beta`: `moget` "you did not provide proper UHF start orbitals", depois `CONTRL dead = actual step`. Com a ocupação antiga e MOs presentes, rodaria com a carga errada (aqui +10).
+- Fix: `define` novo com o `coord` final (`setup_reaction_template.py --coord`, tem guarda de contagem de elétrons), trazer `alpha`/`beta`, `$alpha/$beta shells` e `natoms`; conferir Σocupação = ΣZ − carga antes do `sbatch`.
