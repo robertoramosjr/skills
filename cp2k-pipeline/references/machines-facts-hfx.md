@@ -258,3 +258,6 @@ After exhausting every real avenue for hybrid-functional band structures on this
 - Bash: `mpirun` inside `while read ... done < list` eats the list on stdin (only the first entry runs) → `mpirun ... < /dev/null`.
 
 - 2026-12-23: `<proj>-1.dos` é histograma (bin de 0,001 Ha no run azo trans_thiolH_vh); para HOMO/LUMO usar a coluna de autovalores do `.pdos` (ou E(HOCO) do cabeçalho).
+
+## 2026-12-23 — `&BAND`: réplicas simultâneas multiplicam a memória
+CI-NEB, 7 réplicas, `NPROC_REP 5` × 35 ranks (bohr, nó de ~188 GiB, célula 22×22×39,8 Å, CUTOFF 600): OOM em 2 min (192 GB). Um único cálculo do mesmo sistema (40 ranks) usa 93 GB. Dimensionar a memória como (nº de grupos simultâneos) × (um cálculo); em nó único usar `NPROC_REP` = nº total de ranks.

@@ -177,3 +177,6 @@ Com pares ±u do phonopy já calculados, usar só um lado (menos F0) reproduziu 
 
 ## 2026-12-22 — DP-MD LAMMPS: `LMP_DONE` não detecta explosão
 - Um segmento pode terminar "ok" com o DP em buraco de extrapolação (colapso cátion–cátion a 0,4 Å, T>2000 K, PE despencando); o `Lost atoms` só aparece segmentos depois. Antes de `SEG_DONE`, conferir T no log (p.ex. nenhuma linha com T>2·T_alvo); no restart, voltar ao último `.rst` anterior ao início da explosão. `seed` em `velocity create` só com `first=1` não muda nada no restart.
+
+## 2026-12-23 — DP-MD: quando uma réplica explode, varrer TODAS
+Depois do colapso em CaVS_s4, só o `seg.sh` dela ganhou a trava T>2·Tb; CaVS_s1–s3 rodaram 6–7 segmentos de lixo com `SEG_DONE`. Ao achar uma explosão: varrer T máx em todos os `log_*.lammps` de todas as réplicas e instalar a trava em todos os `seg.sh`.
