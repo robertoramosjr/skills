@@ -206,3 +206,5 @@ Ag2SeO3 B3LYP k333: E = −11683,685146661 Ha, gap indireto 3,9135 eV (última l
 - **2026-12-19:** ao mover resíduo de job com `EXTERNAL`, deixar (ou copiar de volta) o `fort.34` no dir principal; senão `EXTRN GEOMETRY DATA FILE NOT FOUND` (bohr 367678).
 
 - **(2026-12-20, bohr 367695) INPUT escrito à mão com `RESTART` sem `OPTINFO.DAT`** aborta em 5 s (`RESTART FILE OPTINFO.DAT NOT FOUND`). Para otimização nova partindo da densidade anterior: `EXTERNAL` (fort.34) + `GUESSP` no bloco SCF (fort.20), sem `RESTART`. `RESTART` só retoma o otimizador (`OPTINFO.DAT`).
+
+- **(2026-12-23, bohr 367746) `GUESSP` em OPTGEOM nova só com densidade da mesma geometria:** densidade da geometria inicial usada em `EXTERNAL` de um `optcNNN` distante deu `COUPLE SETS` 17501/17367/15226 (13% não encontrados), CYC 0 ~10 Ha abaixo do físico e SCF divergente (+2e4 Ha). Conferir FOUND = NEW e CYC 0; senão, gerar a densidade na própria geometria (SP SMEAR 0.01 atômico → SP 0.001 `GUESSP` → OPTGEOM).
