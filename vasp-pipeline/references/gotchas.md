@@ -174,3 +174,6 @@ Com pares ±u do phonopy já calculados, usar só um lado (menos F0) reproduziu 
 
 ## 2026-12-21 — job.sh em loop: checar tempo restante antes de cada run (Ag2CrO4 Nd_Ag 112, picasso 4149290)
 - Recorrência do gotcha de 11-21: testar `[ -f STOPCAR ]` após o VASP parar por LSTOP dá falso (ele apaga o arquivo), o loop abre nova run com pouco walltime, `sleep $(( END - now - 14400 ))` fica negativo (`sleep: invalid option`) e o LSTOP sai imediato; a última run morre por TIMEOUT. Corrigir: `touch STOPPED` no timer, `[ -f STOPPED ]` no teste, e no início de `run_one` sair (resubmit) se `END-now < 21600`. DAV com dE~1e-8 nos primeiros 12 passos (NELMDL=-12) não é travamento.
+
+## 2026-12-22 — DP-MD LAMMPS: `LMP_DONE` não detecta explosão
+- Um segmento pode terminar "ok" com o DP em buraco de extrapolação (colapso cátion–cátion a 0,4 Å, T>2000 K, PE despencando); o `Lost atoms` só aparece segmentos depois. Antes de `SEG_DONE`, conferir T no log (p.ex. nenhuma linha com T>2·T_alvo); no restart, voltar ao último `.rst` anterior ao início da explosão. `seed` em `velocity create` só com `first=1` não muda nada no restart.
