@@ -257,3 +257,4 @@ LH⁻ PBE0/def2-TZVP: RI-K e troca exata dão -233/108/140 cm⁻¹; senex dá 15
 ## Acrescentar átomos a um `control` UHF pronto (2026-12-23, luminol T6-aguas, harpia 1519)
 - Copiar o `control` e só acrescentar átomos ao `coord` (ex.: H2O explícita) deixa `natoms`, `$alpha/$beta shells` e MOs do sistema antigo. Sem os arquivos `alpha`/`beta`: `moget` "you did not provide proper UHF start orbitals", depois `CONTRL dead = actual step`. Com a ocupação antiga e MOs presentes, rodaria com a carga errada (aqui +10).
 - Fix: `define` novo com o `coord` final (`setup_reaction_template.py --coord`, tem guarda de contagem de elétrons), trazer `alpha`/`beta`, `$alpha/$beta shells` e `natoms`; conferir Σocupação = ΣZ − carga antes do `sbatch`.
+- Camada aberta: o `define` faz um prompt extra (orbitais naturais, depois de aceitar a ocupação) que engole o `dft` de um template pexpect; responder `n` (corrigido em `setup_camb3lyp_tzvp_template.py`, 2026-12-23). UKS: `$scfinstab urpa`.
