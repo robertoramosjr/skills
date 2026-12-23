@@ -256,3 +256,5 @@ After exhausting every real avenue for hybrid-functional band structures on this
 - Effect of the dipole correction on E (40-at. (100) slab of a disordered alloy): −2.3 meV.
 - Memory (CUTOFF 600, diag + k-points, 48 CPUs / 43.2 GB): 40–60 at. at 24×2 with PARALLEL_GROUP_SIZE −1 = 21–27 GB; 100 at. at 24×2 OOMs (both −1 and 0); 12 ranks × 4 threads + `PARALLEL_GROUP_SIZE 0` fits (~15.5 s/SCF step).
 - Bash: `mpirun` inside `while read ... done < list` eats the list on stdin (only the first entry runs) → `mpirun ... < /dev/null`.
+
+- 2026-12-23: `<proj>-1.dos` é histograma (bin de 0,001 Ha no run azo trans_thiolH_vh); para HOMO/LUMO usar a coluna de autovalores do `.pdos` (ou E(HOCO) do cabeçalho).
