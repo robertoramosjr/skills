@@ -250,3 +250,6 @@ LH⁻ PBE0/def2-TZVP: RI-K e troca exata dão -233/108/140 cm⁻¹; senex dá 15
 - Au: o `define` atribui `def2-ecp` sozinho.
 - Rodar o template com `/usr/bin/python3` (tem `pexpect`; o python do conda não) e o ambiente TM carregado.
 - `orq submit` exige `work_turbomole/<material>/<tipo>_<base>_<funcional>`, com `tipo` sem `_` (ex.: `tddft-au2_def2-TZVP_camb3lyp`).
+
+## Reaproveitar `control` depois de acrescentar átomos (2026-12-23, harpia, T6-aguas)
+- Copiar o `control` de um TS e só trocar o `coord` (+1 H2O) não funciona: `$rundimensions natoms`, `$alpha/$beta shells` e os orbitais são do sistema antigo; `ridft` aborta ("did not provide proper UHF start orbitals") e o job sai como "fim". Mudou o número de átomos → `define` de novo. Antes do `sbatch`: conferir `natoms` = linhas do `coord` e que os arquivos `alpha`/`beta` existem.
