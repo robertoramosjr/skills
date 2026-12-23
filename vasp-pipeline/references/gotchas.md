@@ -180,3 +180,6 @@ Com pares ±u do phonopy já calculados, usar só um lado (menos F0) reproduziu 
 
 ## 2026-12-23 — DP-MD: quando uma réplica explode, varrer TODAS
 Depois do colapso em CaVS_s4, só o `seg.sh` dela ganhou a trava T>2·Tb; CaVS_s1–s3 rodaram 6–7 segmentos de lixo com `SEG_DONE`. Ao achar uma explosão: varrer T máx em todos os `log_*.lammps` de todas as réplicas e instalar a trava em todos os `seg.sh`.
+
+## 2026-12-23 — ASE `write(format="lammps-data")` sai sem `Masses`
+`velocity create` morre em 1 s com `Not all per-type masses are set` (al8-md-val: os 2 testes pré-colapso não rodaram). Usar `masses=True` e conferir `grep Masses`.
