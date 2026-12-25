@@ -259,3 +259,7 @@ LH⁻ PBE0/def2-TZVP: RI-K e troca exata dão -233/108/140 cm⁻¹; senex dá 15
 - Copiar o `control` e só acrescentar átomos ao `coord` (ex.: H2O explícita) deixa `natoms`, `$alpha/$beta shells` e MOs do sistema antigo. Sem os arquivos `alpha`/`beta`: `moget` "you did not provide proper UHF start orbitals", depois `CONTRL dead = actual step`. Com a ocupação antiga e MOs presentes, rodaria com a carga errada (aqui +10).
 - Fix: `define` novo com o `coord` final (`setup_reaction_template.py --coord`, tem guarda de contagem de elétrons), trazer `alpha`/`beta`, `$alpha/$beta shells` e `natoms`; conferir Σocupação = ΣZ − carga antes do `sbatch`.
 - Camada aberta: o `define` faz um prompt extra (orbitais naturais, depois de aceitar a ocupação) que engole o `dft` de um template pexpect; responder `n` (corrigido em `setup_camb3lyp_tzvp_template.py`, 2026-12-23). UKS: `$scfinstab urpa`.
+
+## Mínimo com imaginária mole (< ~30i cm⁻¹): limiar padrão converge na encosta (2026-12-25, luminol-onooh, a validar)
+- `GEO_OPT_CONVERGED` com thrmaxgrad 5e-4 e 1 imaginária −17 cm⁻¹ (•OH em complexo LH2+•OH+H2O); deslocar 0,2 bohr e reotimizar parou em 7 ciclos com o mesmo modo (ΔE −3e-6 Eh, grad máx 3e-5).
+- Tentativa (job harpia 1536, resultado pendente): deslocamento 0,8 bohr, `$statpt thrmaxgrad 1.0d-5 thrrmsgrad 5.0d-6`, `jobex -gcart 5`, `$scfconv 8`, `$forceinit on carthess` com a `$hessian` do aoforce; grid inalterado.
