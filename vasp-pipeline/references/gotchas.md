@@ -189,3 +189,6 @@ A trava T>2·T_alvo (12-22/12-23) ficou só no `seg.sh` da B1; 3 das 4 rampas NP
 
 ## 2026-12-25 — picasso: `squeue -u` não existe (fila "vazia" falsa)
 O `squeue` da picasso responde `Invalid option -u`; filtrado com `grep`, parece que não há job e leva a submit duplicado. Usar `squeue` puro (já lista só os seus) e conferir `acoes-AAAA-MM.log` antes de montar segmento de cadeia.
+
+## 2026-12-25 — MD com potencial ML: checar contato por PAR de espécies, não só o mínimo cátion–cátion
+BaZrS3/DeePMD: `check_colapso.py` (mínimo < 1,9 Å) aprovava (SEG_DONE) segmentos que já tinham um platô Zr–Zr 2,4–2,9 Å (normal ≥ 4 Å), precursor da queda a ~1,75 Å. Varrer o mínimo por par em todos os segmentos aceitos e comparar com o p1 do treino antes de usá-los em D(T).
