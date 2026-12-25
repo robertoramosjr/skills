@@ -183,3 +183,6 @@ Depois do colapso em CaVS_s4, só o `seg.sh` dela ganhou a trava T>2·Tb; CaVS_s
 
 ## 2026-12-23 — ASE `write(format="lammps-data")` sai sem `Masses`
 `velocity create` morre em 1 s com `Not all per-type masses are set` (al8-md-val: os 2 testes pré-colapso não rodaram). Usar `masses=True` e conferir `grep Masses`.
+
+## 2026-12-25 — DP-MD: a trava de explosão vale para TODA campanha, e TIMEOUT pode ser colapso
+A trava T>2·T_alvo (12-22/12-23) ficou só no `seg.sh` da B1; 3 das 4 rampas NPT da B3 colapsaram e encadearam segmentos de lixo como `SEG_DONE`, até um estourar o walltime. Instalar a trava no gerador de `seg.sh` de qualquer campanha. Em TIMEOUT de segmento DP-MD, ler T e volume no thermo antes de mexer em walltime ou nó.
