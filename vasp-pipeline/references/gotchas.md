@@ -186,3 +186,6 @@ Depois do colapso em CaVS_s4, só o `seg.sh` dela ganhou a trava T>2·Tb; CaVS_s
 
 ## 2026-12-25 — DP-MD: a trava de explosão vale para TODA campanha, e TIMEOUT pode ser colapso
 A trava T>2·T_alvo (12-22/12-23) ficou só no `seg.sh` da B1; 3 das 4 rampas NPT da B3 colapsaram e encadearam segmentos de lixo como `SEG_DONE`, até um estourar o walltime. Instalar a trava no gerador de `seg.sh` de qualquer campanha. Em TIMEOUT de segmento DP-MD, ler T e volume no thermo antes de mexer em walltime ou nó.
+
+## 2026-12-25 — picasso: `squeue -u` não existe (fila "vazia" falsa)
+O `squeue` da picasso responde `Invalid option -u`; filtrado com `grep`, parece que não há job e leva a submit duplicado. Usar `squeue` puro (já lista só os seus) e conferir `acoes-AAAA-MM.log` antes de montar segmento de cadeia.
