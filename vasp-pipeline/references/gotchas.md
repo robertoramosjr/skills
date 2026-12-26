@@ -194,3 +194,5 @@ O `squeue` da picasso responde `Invalid option -u`; filtrado com `grep`, parece 
 BaZrS3/DeePMD: `check_colapso.py` (mínimo < 1,9 Å) aprovava (SEG_DONE) segmentos que já tinham um platô Zr–Zr 2,4–2,9 Å (normal ≥ 4 Å), precursor da queda a ~1,75 Å. Varrer o mínimo por par em todos os segmentos aceitos e comparar com o p1 do treino antes de usá-los em D(T).
 
 - **2026-12-26 — DeePMD com composições diferentes (BaZrS3 AL9, job 4670896):** frames VS (16 Ba/0 Ca) e CaVS (15 Ba/1 Ca) no mesmo sistema quebram o prep (`AssertionError: atom order differs`). Um sistema por composição, com os átomos de cada frame permutados para a ordem canônica do `type_map`.
+
+- **2026-12-26 — input LAMMPS compartilhado com graph fixo (BaZrS3, job 4671013):** `variable graph delete/string` dentro do `in` anula o `-var graph`; o smoke do modelo novo rodou com o antigo (`LAMMPS and DeepPot differ`). Conferir a linha `GRAPH=` no log. Em `if` do LAMMPS, `"${tag} != smoke"` falha com tag numérica (usar `"x${tag} != xsmoke"`). E editar o `.sh` depois do `sbatch` não afeta job pendente (Slurm guarda cópia); só arquivos lidos em execução.
