@@ -156,7 +156,7 @@ def sincronizar_cofre(cfg, msg, runner=subprocess.run, arquivos=None):
             alvo = ["-A", "--", "00_State/jobs.json", "00_State/orq_eventos.jsonl",
                     "00_State/running_jobs.md", "00_State/decisoes.md",
                     "00_State/orq_montagem.jsonl",
-                    "02_Memory/*/_plano", "04_Archive/orq"] + list(arquivos or [])
+                    "02_Memory/*/_plano/*", "04_Archive/orq"] + list(arquivos or [])
             for p in alvo[2:]:     # um por vez: pathspec inexistente faz o `git add` inteiro falhar
                 runner(g + ["add", "-A", "--", p], **kw)
             if runner(g + ["diff", "--cached", "--quiet"], **kw).returncode == 0:
