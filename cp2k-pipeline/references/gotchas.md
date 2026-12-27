@@ -24,3 +24,6 @@ Não são relativas ao E_F (`negf_print_transmission`, CP2K 2026.2). Au tem E_F 
 
 ## 2026-12-25 — CI-NEB: `PROGRAM ENDED` não prova convergência; DIIS com `NO_LS` pode virar SD de passo fixo
 `&BAND` encerra normalmente ao esgotar `MAX_STEPS`: conferir a última linha `MAX FORCE ... ( NO)`. Com `OPT_TYPE DIIS`, `NO_LS T` e `STEPSIZE 0.5`, só 4 de 65 passos foram DIIS (conferir `BAND TYPE OPTIMIZATION = SD|DIIS`) e a força voltou a subir (bohr 367764). Conferir também a geometria imagem a imagem (ângulos/diedro nos `.restart`): a banda pode saltar a sela (azo: diedro C-N-N-C 15°→163° entre vizinhas, sem C-N-N linear).
+
+## 2026-12-27 — Retomada de NEB: `&EXT_RESTART` é seção de topo e precisa de `RESTART_BAND`
+Dentro de `&MOTION` aborta (`unknown subsection EXT_RESTART`). Com `RESTART_DEFAULT .FALSE.` e sem `RESTART_BAND` passa no parser e recomeça a banda dos `img_*.xyz` sem erro. Forma validada: `RESTART_FILE_NAME` + `RESTART_BAND`; conferir `BAND CALCULATION` em "RESTARTED QUANTITIES". O contador de passos recomeça em 1 a cada execução: `CI_NEB%NSTEPS_IT` e `&DIIS MAX_STEPS` valem por execução (CI só com passo > NSTEPS_IT). Convergência imprime `BAND TASK COMPLETED` (não `NEB converged`).
