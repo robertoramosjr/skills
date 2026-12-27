@@ -16,6 +16,8 @@
   orq montar <projeto> <codigo> "tarefa" [--cancelar c:jobid] | --pendentes | --consumir ID...
                                       (verificação → montagem de inputs pelo Sonnet)
   orq fechar <cluster> <jobid> fim|falha|cancelado [--motivo T]  (fecha job `desconhecido`)
+  orq decisoes <projeto> [--dias N]   (o que o usuário já decidiu + o que já foi perguntado)
+  orq decidir <projeto> "frase do usuário" [--fecha TRECHO ...]   (fecha os itens e grava a decisão)
   orq status [--render]
   orq doctor
 Exit: 0 ok · 1 erro · 2 recusado por regra. ORQ_DRY=1: submit/cancel só imprimem.
@@ -36,6 +38,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import clusters  # noqa: E402
+import decisoes  # noqa: E402
 import lider  # noqa: E402
 import registro  # noqa: E402
 
@@ -668,6 +671,22 @@ def cmd_fechar(a, cfg, runner):
     return 0
 
 
+def cmd_decisoes(a, cfg, runner):
+    print(decisoes.resumo(cfg["cofre"], a.projeto, time.time(), a.dias))
+    return 0
+
+
+def cmd_decidir(a, cfg, runner):
+    n = decisoes.decidir(cfg["cofre"], a.projeto, a.frase, a.fecha, time.time())
+    if n is None:
+        print("RECUSADO: algum --fecha não casa com item aberto de %s; nada gravado. "
+              "Veja `orq decisoes %s`" % (a.projeto, a.projeto))
+        return 2
+    print("decisão gravada; %d item(ns) fechado(s)" % n)
+    _log(cfg, "DECIDIR %s: %s (%d fechado(s))" % (a.projeto, a.frase[:200], n))
+    return 0 if sincronizar_cofre(cfg, "decisão %s: %s" % (a.projeto, a.frase[:60]), runner) else 1
+
+
 def cmd_status(a, cfg, runner):
     jobs = registro.carregar_jobs(cfg["jobs"])
     if a.render:
@@ -791,6 +810,13 @@ def parser():
     s.add_argument("jobid")
     s.add_argument("estado", choices=["fim", "falha", "cancelado"])
     s.add_argument("--motivo")
+    s = sub.add_parser("decisoes")
+    s.add_argument("projeto")
+    s.add_argument("--dias", type=int, default=7)
+    s = sub.add_parser("decidir")
+    s.add_argument("projeto")
+    s.add_argument("frase")
+    s.add_argument("--fecha", nargs="+", default=[])
     s = sub.add_parser("status")
     s.add_argument("--render", action="store_true")
     sub.add_parser("doctor")
@@ -800,7 +826,7 @@ def parser():
 CMDS = {"submit": cmd_submit, "cancel": cmd_cancel, "ler": cmd_ler, "put": cmd_put,
         "sh": cmd_sh, "criterio": cmd_criterio, "mover": cmd_mover, "novo": cmd_novo, "lider": cmd_lider, "eventos": cmd_eventos,
         "sincronizar": cmd_sincronizar, "fechar": cmd_fechar, "montar": cmd_montar,
-        "status": cmd_status, "doctor": cmd_doctor}
+        "decisoes": cmd_decisoes, "decidir": cmd_decidir, "status": cmd_status, "doctor": cmd_doctor}
 
 
 def main(argv=None, runner=subprocess.run, cfg=None):

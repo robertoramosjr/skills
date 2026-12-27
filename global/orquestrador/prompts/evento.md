@@ -1,7 +1,7 @@
 # Modo evento
 
 Processe `orq eventos --pendentes` (uma linha JSON por evento), em ordem:
-- **Job sem plano** (não há `~/cofre/02_Memory/<codigo>/_plano/<projeto>.json`, ex. jobs anteriores ao orquestrador): NÃO encadeie, NÃO resubmeta, NÃO cancele. Confira por texto o `ao_terminar` do job (`orq ler`/`orq criterio`), registre o resultado no `_log`/nota do projeto, feche se `desconhecido` e avise (`--tipo rotina`, sem urgente). Próximo passo → `decisoes.md` (é do usuário).
+- **Job sem plano** (não há `~/cofre/02_Memory/<codigo>/_plano/<projeto>.json`, ex. jobs anteriores ao orquestrador): NÃO encadeie, NÃO resubmeta, NÃO cancele. Confira por texto o `ao_terminar` do job (`orq ler`/`orq criterio`), registre o resultado no `_log`/nota do projeto, feche se `desconhecido` e avise (`--tipo rotina`, sem urgente). Próximo passo → `decisoes.md` (é do usuário), salvo se `orq decisoes <projeto>` mostrar o assunto já decidido ou aberto (`comum.md`, "Não perguntar duas vezes").
 - **fim**: rode o `criterio` da etapa do plano.
   - ok e a próxima etapa NÃO tem `decisao_usuario` → `orq montar <projeto> <codigo> "etapa <atual> ok (<evidência>); montar e submeter <próxima> em <dir>, --vigiar <do plano>"` (a fase de montagem prepara e submete).
   - ok e a próxima tem `decisao_usuario` → resuma os resultados no `_log`/nota, registre em `decisoes.md` e avise `--urgente --tipo problema`.

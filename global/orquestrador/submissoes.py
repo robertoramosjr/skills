@@ -92,7 +92,7 @@ def _submeter(it, runner, cfg):
 def _avisar(texto, tipo, urgente=False, it=None, jobid=None):
     argv = [sys.executable, os.path.join(AQUI, "notificar.py"), "enviar", texto, "--tipo", tipo]
     if urgente:
-        argv.append("--urgente")
+        argv += ["--urgente", "--assunto-novo", "falha técnica da fila"]   # sem trava de repetição
     if it:
         argv += ["--projeto", it["projeto"], "--cluster", it["cluster"]]
     if jobid:

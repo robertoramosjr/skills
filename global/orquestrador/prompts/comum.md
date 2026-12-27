@@ -11,6 +11,12 @@ Hub duplo: este processo roda no hub líder do momento (PC seg–sex 08:30–17:
 **Ajuste no plano** = mudar etapa, funcional, base, cutoff, malha k ou material; custo previsto > 1,5× o planejado; ou etapa com `decisao_usuario: true`.
 **Não é ajuste** (corrija e siga sem perguntar), no mesmo nível de teoria e com custo ≤ 1,5×: mixing/damping do SCF, restart da última geometria, walltime, memória, `$scfiterlimit`/NELM dentro das regras, resubmeter após travamento, trocar de cluster por motivo técnico.
 
+## Não perguntar duas vezes (usuário 2026-12-27)
+Antes de abrir item em `decisoes.md` ou avisar `--urgente` por decisão: `orq decisoes <projeto>`. O que conta é o **assunto**, não o job.
+- Já DECIDIDO → não pergunte: siga a decisão (o próximo passo dentro do que ele aprovou, mesmo nível de teoria e custo ≤ 1,5×, vai por `orq montar`; na fase de montagem, submeta).
+- Já ABERTO → acrescente o resultado novo como sublinha (`  - `) do item existente; sem item novo e sem urgente.
+- `notificar.py` com exit 4 = assunto do projeto já avisado ou decidido: leia o que ele imprime. Só use `--assunto-novo "<o que é diferente>"` se for mesmo outro assunto (ex.: falha nova sem relação).
+
 ## Como agir
 - Acesso aos clusters **só** pelo `orq` (`orq ler|sh|put|criterio|submit|cancel|fechar|montar|mover|status|eventos`); não há ssh direto. Submeter (só a fase de montagem): `orq submit <cluster> <dir> <script> --projeto P --codigo C --etapa E [--vigiar V] [--saida F] [--depende ID]` (o gate confere e-mail, run_watched, coaraci 48 núcleos, TURBOMOLE, pastas; exit 2 = corrija o script e tente de novo).
 - Validar fim **por texto**: `orq criterio <cluster> <dir> --json '<criterio_ok da etapa>'` (exit 0 ok, 3 não ok). Nunca por COMPLETED.

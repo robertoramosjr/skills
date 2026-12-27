@@ -6,7 +6,8 @@ Canal 1: push do app Claude. `claude -p` NÃO envia push ("Remote Control inacti
 é acordada por tmux send-keys (DRENAR), drena a fila e chama PushNotification (sem /loop). Canal 2 (urgente, ou orq-rc parado): e-mail via `mail` da
 access (sem credencial no PC).
 
-  notificar.py enviar "texto" [--urgente]
+  notificar.py enviar "texto" [--urgente] [--assunto-novo "motivo"]
+      (urgente com --projeto já avisado/decidido há <= 3 dias → exit 4, só log; ver repetido())
   notificar.py cutucar         (acorda a sessão orq-rc: DRENAR)
   notificar.py drenar          (imprime e esvazia a fila; usado pela sessão orq-rc)
   notificar.py enfileirar "t"  (só fila; a sessão orq-rc devolve push não enviado)
@@ -23,6 +24,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import clusters  # noqa: E402
+import decisoes  # noqa: E402
 
 TIPOS = ("rotina", "submetida", "debug", "paper", "problema", "relatorio")
 PREFIXO = "orq-av-"
@@ -109,7 +111,7 @@ def abrir_sessao(texto, dados, runner, hub, agora, d, cofre=None):
     nome = nome_sessao(agora, texto)
     amb = [(k, os.environ[k]) for k in AMB if os.environ.get(k)]
     allow = ("PushNotification,Read,Grep,Glob,Bash(orq status*),Bash(orq ler *),Bash(orq criterio *),"
-             "Bash(orq eventos --pendentes),Bash(python3 %s/tools/cofre.py start *)" % cofre)
+             "Bash(orq eventos --pendentes),Bash(orq decisoes *),Bash(orq decidir *),Bash(python3 %s/tools/cofre.py start *)" % cofre)
     claude = shutil.which("claude") or "claude"
     cmd = " ".join(shlex.quote(x) for x in [
         "env", "-u", "CLAUDE_CODE_OAUTH_TOKEN", "-u", "CLAUDECODE", claude, "--remote-control",
@@ -204,6 +206,21 @@ def notificar(texto, urgente=False, tipo=None, dados=None, runner=subprocess.run
     return _email(t, runner, canais)
 
 
+def repetido(projeto, cofre, agora):
+    """Urgente do projeto em cima de aviso ou decisão recente → texto da recusa; senão ''."""
+    antes = [r for r in listar(decisoes.JANELA_D * 24, cofre, agora)
+             if r.get("urgente") and r.get("projeto") == projeto]
+    if not antes and not decisoes.decididos(cofre, projeto, agora):
+        return ""
+    return "\n".join(
+        ["NÃO ENVIADO (só log): %s já teve aviso urgente ou decisão nos últimos %d dias." % (projeto, decisoes.JANELA_D)]
+        + ["  aviso %s: %s" % (r["ts"], r["texto"][:300]) for r in antes]
+        + [decisoes.resumo(cofre, projeto, agora),
+           "Mesmo assunto (mesmo que por outro job) → NÃO reenvie: já decidido, siga a decisão "
+           "(`orq montar`); ainda aberto, atualize o item existente com o resultado novo.",
+           'Assunto diferente de todos acima → repita com --assunto-novo "<o que é diferente>".'])
+
+
 def _email(t, runner, canais):
     assunto = "[orq] " + t[:60]
     try:
@@ -244,6 +261,7 @@ def main(argv=None):
     e.add_argument("texto")
     e.add_argument("--urgente", action="store_true")
     e.add_argument("--tipo", choices=TIPOS)
+    e.add_argument("--assunto-novo")
     for k in DADOS:
         e.add_argument("--" + k)
     l = sub.add_parser("avisos")
@@ -255,7 +273,14 @@ def main(argv=None):
     sub.add_parser("cutucar")
     a = ap.parse_args(argv)
     if a.cmd == "enviar":
-        print(notificar(a.texto, a.urgente, a.tipo, {k: getattr(a, k) for k in DADOS}))
+        dados = {k: getattr(a, k) for k in DADOS}
+        if a.urgente and a.projeto and not a.assunto_novo:
+            recusa = repetido(a.projeto, _cofre(), time.time())
+            if recusa:
+                notificar(a.texto, False, a.tipo, dados)     # fica no log e no relatório das 10h
+                print(recusa)
+                return 4
+        print(notificar(a.texto, a.urgente, a.tipo, dados))
         return 0
     if a.cmd == "avisos":
         for r in listar(a.horas, _cofre(), time.time()):
